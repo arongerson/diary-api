@@ -1,0 +1,26 @@
+# Environment and secrets
+.env
+.env.local
+.env.production
+
+# Compiled binaries
+/bin/
+/build/
+
+# Test output
+coverage.out
+coverage.html
+*.test
+
+# Local media storage
+/uploads/
+
+# IDE
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
+
+# Logs
+*.log

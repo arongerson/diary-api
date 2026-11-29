@@ -1,0 +1,42 @@
+
+version: "2"
+
+sql:
+  - engine: "mysql"
+    schema: "migrations"
+    queries: "internal/modules/identity/sql"
+
+    gen:
+      go:
+        package: "identitydb"
+        out: "internal/modules/identity/repository/identitydb"
+        sql_package: "database/sql"
+        emit_json_tags: false
+        emit_interface: true
+        emit_empty_slices: true
+
+  - engine: "mysql"
+    schema: "migrations"
+    queries: "internal/modules/diary/sql"
+
+    gen:
+      go:
+        package: "diarydb"
+        out: "internal/modules/diary/repository/diarydb"
+        sql_package: "database/sql"
+        emit_json_tags: false
+        emit_interface: true
+        emit_empty_slices: true
+
+  - engine: "mysql"
+    schema: "migrations"
+    queries: "internal/modules/media/sql"
+
+    gen:
+      go:
+        package: "mediadb"
+        out: "internal/modules/media/repository/mediadb"
+        sql_package: "database/sql"
+        emit_json_tags: false
+        emit_interface: true
+        emit_empty_slices: true
