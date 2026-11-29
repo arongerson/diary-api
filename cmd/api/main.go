@@ -17,6 +17,7 @@ import (
 	"diary-api/internal/platform/httpserver"
 	"diary-api/internal/platform/security"
 
+	"diary-api/internal/modules/diary"
 	"diary-api/internal/modules/identity"
 
 	"github.com/go-chi/chi/v5"
@@ -76,15 +77,25 @@ func run() error {
 		cfg.Auth.RefreshTokenTTL,
 	)
 
+	diaryModule := diary.NewModule(
+		db,
+		identityModule.AuthenticationMiddleware(),
+	)
+
 	if err != nil {
 		return fmt.Errorf("initialize identity module: %w", err)
 	}
 
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Get("/health", healthHandler)
-		r.Get("/ready", httpserver.ReadinessHandler(db))
+
+		r.Get(
+			"/ready",
+			httpserver.ReadinessHandler(db),
+		)
 
 		identityModule.RegisterRoutes(r)
+		diaryModule.RegisterRoutes(r)
 	})
 
 	server := &http.Server{

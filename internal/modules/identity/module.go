@@ -3,6 +3,7 @@ package identity
 import (
 	"database/sql"
 	"fmt"
+	"net/http"
 	"time"
 
 	"diary-api/internal/modules/identity/handler"
@@ -158,4 +159,11 @@ func (m *Module) RegisterRoutes(
 			m.sessionHandler.RevokeSession,
 		)
 	})
+}
+
+func (m *Module) AuthenticationMiddleware() func(http.Handler) http.Handler {
+	return middleware.Authenticate(
+		m.tokenManager,
+		m.sessionValidator,
+	)
 }
