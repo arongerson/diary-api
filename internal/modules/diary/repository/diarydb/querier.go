@@ -9,15 +9,19 @@ import (
 )
 
 type Querier interface {
+	CountAccessibleDiaryEntries(ctx context.Context, arg CountAccessibleDiaryEntriesParams) (int64, error)
 	CreateDiary(ctx context.Context, arg CreateDiaryParams) (int64, error)
 	CreateDiaryEntry(ctx context.Context, arg CreateDiaryEntryParams) (int64, error)
 	GetAccessibleDiaryByID(ctx context.Context, arg GetAccessibleDiaryByIDParams) (Diary, error)
+	GetAccessibleDiaryEntry(ctx context.Context, arg GetAccessibleDiaryEntryParams) (DiaryEntry, error)
+	GetAccessibleDiaryForEntries(ctx context.Context, arg GetAccessibleDiaryForEntriesParams) (Diary, error)
 	GetCreatedDiaryEntry(ctx context.Context, id int64) (DiaryEntry, error)
 	GetDiaryAccessForEntryCreation(ctx context.Context, arg GetDiaryAccessForEntryCreationParams) (DiaryAccess, error)
 	GetDiaryForEntryCreation(ctx context.Context, id int64) (Diary, error)
 	GetOwnedDiaryByID(ctx context.Context, arg GetOwnedDiaryByIDParams) (Diary, error)
 	GetOwnedDiaryForUpdate(ctx context.Context, arg GetOwnedDiaryForUpdateParams) (Diary, error)
 	ListAccessibleDiaries(ctx context.Context, arg ListAccessibleDiariesParams) ([]Diary, error)
+	ListAccessibleDiaryEntries(ctx context.Context, arg ListAccessibleDiaryEntriesParams) ([]DiaryEntry, error)
 	SoftDeleteOwnedDiary(ctx context.Context, arg SoftDeleteOwnedDiaryParams) (int64, error)
 	UpdateOwnedDiary(ctx context.Context, arg UpdateOwnedDiaryParams) error
 }

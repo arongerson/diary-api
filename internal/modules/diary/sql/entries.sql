@@ -36,3 +36,83 @@ FROM diary_entries
 WHERE id = ?
   AND deleted_at IS NULL
 LIMIT 1;
+
+-- name: GetAccessibleDiaryForEntries :one
+SELECT d.*
+FROM diaries d
+WHERE d.id = sqlc.arg(diary_id)
+  AND d.deleted_at IS NULL
+  AND (
+      d.owner_id = sqlc.arg(user_id)
+      OR (
+          d.is_private = FALSE
+          AND EXISTS (
+              SELECT 1
+              FROM diary_access da
+              WHERE da.diary_id = d.id
+                AND da.user_id = sqlc.arg(user_id)
+                AND da.permission IN (
+                    'READ',
+                    'READ_WRITE'
+                )
+          )
+      )
+  )
+LIMIT 1;
+
+-- name: GetAccessibleDiaryEntry :one
+SELECT e.*
+FROM diary_entries e
+JOIN diaries d ON d.id = e.diary_id
+WHERE e.id = sqlc.arg(entry_id)
+  AND e.diary_id = sqlc.arg(diary_id)
+  AND e.deleted_at IS NULL
+  AND d.deleted_at IS NULL
+  AND (
+      d.owner_id = sqlc.arg(user_id)
+      OR (
+          d.is_private = FALSE
+          AND EXISTS (
+              SELECT 1
+              FROM diary_access da
+              WHERE da.diary_id = d.id
+                AND da.user_id = sqlc.arg(user_id)
+                AND da.permission IN (
+                    'READ',
+                    'READ_WRITE'
+                )
+          )
+      )
+  )
+  AND (
+      e.is_private = FALSE
+      OR e.owner_id = sqlc.arg(user_id)
+  )
+LIMIT 1;
+
+-- name: ListAccessibleDiaryEntries :many
+SELECT e.*
+FROM diary_entries e
+WHERE e.diary_id = sqlc.arg(diary_id)
+  AND e.deleted_at IS NULL
+  AND (
+      e.is_private = FALSE
+      OR e.owner_id = sqlc.arg(user_id)
+  )
+  AND e.occurred_at >= sqlc.arg(from_date)
+  AND e.occurred_at <= sqlc.arg(to_date)
+ORDER BY e.occurred_at DESC, e.id DESC
+LIMIT ?
+OFFSET ?;
+
+-- name: CountAccessibleDiaryEntries :one
+SELECT COUNT(*)
+FROM diary_entries e
+WHERE e.diary_id = sqlc.arg(diary_id)
+  AND e.deleted_at IS NULL
+  AND (
+      e.is_private = FALSE
+      OR e.owner_id = sqlc.arg(user_id)
+  )
+  AND e.occurred_at >= sqlc.arg(from_date)
+  AND e.occurred_at <= sqlc.arg(to_date);

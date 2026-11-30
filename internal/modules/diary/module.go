@@ -16,6 +16,7 @@ type Module struct {
 	diaryReadHandler     *handler.DiaryReadHandler
 	diaryMutationHandler *handler.DiaryMutationHandler
 	entryHandler         *handler.EntryHandler
+	entryReadHandler     *handler.EntryReadHandler
 	authenticate         func(http.Handler) http.Handler
 }
 
@@ -29,12 +30,14 @@ func NewModule(
 	diaryMutationService := service.NewDiaryMutationService(diaryRepository)
 	entryRepository := repository.NewEntryRepository(db)
 	entryService := service.NewEntryService(entryRepository)
+	entryReadService := service.NewEntryReadService(entryRepository)
 
 	return &Module{
 		diaryHandler:         handler.NewDiaryHandler(diaryService),
 		diaryReadHandler:     handler.NewDiaryReadHandler(diaryReadService),
 		diaryMutationHandler: handler.NewDiaryMutationHandler(diaryMutationService),
 		entryHandler:         handler.NewEntryHandler(entryService),
+		entryReadHandler:     handler.NewEntryReadHandler(entryReadService),
 		authenticate:         authenticate,
 	}
 }
@@ -48,5 +51,7 @@ func (m *Module) RegisterRoutes(router chi.Router) {
 		r.Patch("/{id}", m.diaryMutationHandler.Update)
 		r.Delete("/{id}", m.diaryMutationHandler.Delete)
 		r.Post("/{id}/entries", m.entryHandler.Create)
+		r.Get("/{id}/entries", m.entryReadHandler.List)
+		r.Get("/{id}/entries/{entryId}", m.entryReadHandler.GetByID)
 	})
 }

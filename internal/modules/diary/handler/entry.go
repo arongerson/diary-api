@@ -229,6 +229,36 @@ func writeEntryError(
 		field = "keyValues"
 		message = "Invalid entry metadata"
 
+	case errors.Is(err, domain.ErrInvalidEntryID):
+		response.Error(
+			w,
+			http.StatusBadRequest,
+			"INVALID_ENTRY_ID",
+			"Invalid diary entry ID",
+			nil,
+		)
+		return
+
+	case errors.Is(err, domain.ErrInvalidEntryPagination):
+		response.Error(
+			w,
+			http.StatusBadRequest,
+			"INVALID_PAGINATION",
+			"Invalid page number or page size",
+			nil,
+		)
+		return
+
+	case errors.Is(err, domain.ErrInvalidEntryDateRange):
+		response.Error(
+			w,
+			http.StatusBadRequest,
+			"INVALID_DATE_RANGE",
+			"Invalid event date range",
+			nil,
+		)
+		return
+
 	case errors.Is(err, domain.ErrEntryNotFound):
 		response.Error(
 			w,

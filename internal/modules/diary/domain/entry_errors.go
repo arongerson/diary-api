@@ -26,4 +26,16 @@ var (
 	ErrEntryNotFound = errors.New(
 		"diary entry not found",
 	)
+
+	ErrInvalidEntryID = errors.New(
+		"invalid entry ID",
+	)
+
+	ErrInvalidEntryPagination = errors.New(
+		"invalid entry pagination",
+	)
+
+	ErrInvalidEntryDateRange = errors.New(
+		"invalid entry date range",
+	)
 )
