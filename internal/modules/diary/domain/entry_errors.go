@@ -38,4 +38,16 @@ var (
 	ErrInvalidEntryDateRange = errors.New(
 		"invalid entry date range",
 	)
+
+	ErrInvalidEntryUpdate = errors.New(
+		"invalid entry update",
+	)
+
+	ErrEntryUpdateForbidden = errors.New(
+		"entry update forbidden",
+	)
+
+	ErrEntryVersionConflict = errors.New(
+		"entry version conflict",
+	)
 )

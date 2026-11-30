@@ -276,6 +276,36 @@ func writeEntryError(
 		writeDiaryReadError(w, err)
 		return
 
+	case errors.Is(err, domain.ErrInvalidEntryUpdate):
+		response.Error(
+			w,
+			http.StatusBadRequest,
+			"VALIDATION_ERROR",
+			"Invalid diary entry update",
+			nil,
+		)
+		return
+
+	case errors.Is(err, domain.ErrEntryUpdateForbidden):
+		response.Error(
+			w,
+			http.StatusForbidden,
+			"ENTRY_UPDATE_FORBIDDEN",
+			"You cannot perform this entry update",
+			nil,
+		)
+		return
+
+	case errors.Is(err, domain.ErrEntryVersionConflict):
+		response.Error(
+			w,
+			http.StatusConflict,
+			"ENTRY_VERSION_CONFLICT",
+			"The entry has changed. Reload it before updating.",
+			nil,
+		)
+		return
+
 	default:
 		slog.Error(
 			"diary entry operation failed",

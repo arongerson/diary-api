@@ -355,3 +355,144 @@ func (q *Queries) ListAccessibleDiaryEntries(ctx context.Context, arg ListAccess
 	}
 	return items, nil
 }
+
+const lockDiaryAccessForEntryUpdate = `-- name: LockDiaryAccessForEntryUpdate :one
+SELECT diary_id, user_id, permission, granted_by, created_at, updated_at
+FROM diary_access
+WHERE diary_id = ?
+  AND user_id = ?
+FOR UPDATE
+`
+
+type LockDiaryAccessForEntryUpdateParams struct {
+	DiaryID int64
+	UserID  int64
+}
+
+func (q *Queries) LockDiaryAccessForEntryUpdate(ctx context.Context, arg LockDiaryAccessForEntryUpdateParams) (DiaryAccess, error) {
+	row := q.db.QueryRowContext(ctx, lockDiaryAccessForEntryUpdate, arg.DiaryID, arg.UserID)
+	var i DiaryAccess
+	err := row.Scan(
+		&i.DiaryID,
+		&i.UserID,
+		&i.Permission,
+		&i.GrantedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockDiaryForEntryUpdate = `-- name: LockDiaryForEntryUpdate :one
+SELECT id, name, description, owner_id, is_private, created_at, updated_at, deleted_at
+FROM diaries
+WHERE id = ?
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) LockDiaryForEntryUpdate(ctx context.Context, id int64) (Diary, error) {
+	row := q.db.QueryRowContext(ctx, lockDiaryForEntryUpdate, id)
+	var i Diary
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.OwnerID,
+		&i.IsPrivate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const lockEntryForUpdate = `-- name: LockEntryForUpdate :one
+SELECT id, diary_id, owner_id, title, description, occurred_at, latitude, longitude, key_values, is_private, version, updated_by, created_at, updated_at, deleted_at
+FROM diary_entries
+WHERE id = ?
+  AND diary_id = ?
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockEntryForUpdateParams struct {
+	EntryID int64
+	DiaryID int64
+}
+
+func (q *Queries) LockEntryForUpdate(ctx context.Context, arg LockEntryForUpdateParams) (DiaryEntry, error) {
+	row := q.db.QueryRowContext(ctx, lockEntryForUpdate, arg.EntryID, arg.DiaryID)
+	var i DiaryEntry
+	err := row.Scan(
+		&i.ID,
+		&i.DiaryID,
+		&i.OwnerID,
+		&i.Title,
+		&i.Description,
+		&i.OccurredAt,
+		&i.Latitude,
+		&i.Longitude,
+		&i.KeyValues,
+		&i.IsPrivate,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const updateDiaryEntry = `-- name: UpdateDiaryEntry :execrows
+UPDATE diary_entries
+SET
+    title = ?,
+    description = ?,
+    occurred_at = ?,
+    latitude = ?,
+    longitude = ?,
+    key_values = ?,
+    is_private = ?,
+    updated_by = ?,
+    version = version + 1,
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND diary_id = ?
+  AND version = ?
+  AND deleted_at IS NULL
+`
+
+type UpdateDiaryEntryParams struct {
+	Title           string
+	Description     string
+	OccurredAt      time.Time
+	Latitude        sql.NullString
+	Longitude       sql.NullString
+	KeyValues       json.RawMessage
+	IsPrivate       bool
+	UpdatedBy       int64
+	EntryID         int64
+	DiaryID         int64
+	ExpectedVersion int64
+}
+
+func (q *Queries) UpdateDiaryEntry(ctx context.Context, arg UpdateDiaryEntryParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateDiaryEntry,
+		arg.Title,
+		arg.Description,
+		arg.OccurredAt,
+		arg.Latitude,
+		arg.Longitude,
+		arg.KeyValues,
+		arg.IsPrivate,
+		arg.UpdatedBy,
+		arg.EntryID,
+		arg.DiaryID,
+		arg.ExpectedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

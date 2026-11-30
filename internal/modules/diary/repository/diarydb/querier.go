@@ -22,7 +22,11 @@ type Querier interface {
 	GetOwnedDiaryForUpdate(ctx context.Context, arg GetOwnedDiaryForUpdateParams) (Diary, error)
 	ListAccessibleDiaries(ctx context.Context, arg ListAccessibleDiariesParams) ([]Diary, error)
 	ListAccessibleDiaryEntries(ctx context.Context, arg ListAccessibleDiaryEntriesParams) ([]DiaryEntry, error)
+	LockDiaryAccessForEntryUpdate(ctx context.Context, arg LockDiaryAccessForEntryUpdateParams) (DiaryAccess, error)
+	LockDiaryForEntryUpdate(ctx context.Context, id int64) (Diary, error)
+	LockEntryForUpdate(ctx context.Context, arg LockEntryForUpdateParams) (DiaryEntry, error)
 	SoftDeleteOwnedDiary(ctx context.Context, arg SoftDeleteOwnedDiaryParams) (int64, error)
+	UpdateDiaryEntry(ctx context.Context, arg UpdateDiaryEntryParams) (int64, error)
 	UpdateOwnedDiary(ctx context.Context, arg UpdateOwnedDiaryParams) error
 }
 
