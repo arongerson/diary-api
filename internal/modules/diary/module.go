@@ -12,8 +12,11 @@ import (
 )
 
 type Module struct {
-	diaryHandler *handler.DiaryHandler
-	authenticate func(http.Handler) http.Handler
+	diaryHandler         *handler.DiaryHandler
+	diaryReadHandler     *handler.DiaryReadHandler
+	diaryMutationHandler *handler.DiaryMutationHandler
+	entryHandler         *handler.EntryHandler
+	authenticate         func(http.Handler) http.Handler
 }
 
 func NewModule(
@@ -21,27 +24,29 @@ func NewModule(
 	authenticate func(http.Handler) http.Handler,
 ) *Module {
 	diaryRepository := repository.NewDiaryRepository(db)
-
-	diaryService := service.NewDiaryService(
-		diaryRepository,
-	)
-
-	diaryHandler := handler.NewDiaryHandler(
-		diaryService,
-	)
+	diaryService := service.NewDiaryService(diaryRepository)
+	diaryReadService := service.NewDiaryReadService(diaryRepository)
+	diaryMutationService := service.NewDiaryMutationService(diaryRepository)
+	entryRepository := repository.NewEntryRepository(db)
+	entryService := service.NewEntryService(entryRepository)
 
 	return &Module{
-		diaryHandler: diaryHandler,
-		authenticate: authenticate,
+		diaryHandler:         handler.NewDiaryHandler(diaryService),
+		diaryReadHandler:     handler.NewDiaryReadHandler(diaryReadService),
+		diaryMutationHandler: handler.NewDiaryMutationHandler(diaryMutationService),
+		entryHandler:         handler.NewEntryHandler(entryService),
+		authenticate:         authenticate,
 	}
 }
 
-func (m *Module) RegisterRoutes(
-	router chi.Router,
-) {
+func (m *Module) RegisterRoutes(router chi.Router) {
 	router.Route("/diaries", func(r chi.Router) {
 		r.Use(m.authenticate)
-
 		r.Post("/", m.diaryHandler.Create)
+		r.Get("/", m.diaryReadHandler.List)
+		r.Get("/{id}", m.diaryReadHandler.GetByID)
+		r.Patch("/{id}", m.diaryMutationHandler.Update)
+		r.Delete("/{id}", m.diaryMutationHandler.Delete)
+		r.Post("/{id}/entries", m.entryHandler.Create)
 	})
 }

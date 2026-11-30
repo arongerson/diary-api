@@ -16,9 +16,8 @@ INSERT INTO diaries (
     description,
     owner_id,
     is_private
-) VALUES (
-    ?, ?, ?, ?
 )
+VALUES (?, ?, ?, ?)
 `
 
 type CreateDiaryParams struct {
@@ -39,6 +38,48 @@ func (q *Queries) CreateDiary(ctx context.Context, arg CreateDiaryParams) (int64
 		return 0, err
 	}
 	return result.LastInsertId()
+}
+
+const getAccessibleDiaryByID = `-- name: GetAccessibleDiaryByID :one
+SELECT d.id, d.name, d.description, d.owner_id, d.is_private, d.created_at, d.updated_at, d.deleted_at
+FROM diaries d
+WHERE d.id = ?
+  AND d.deleted_at IS NULL
+  AND (
+      d.owner_id = ?
+      OR (
+          d.is_private = FALSE
+          AND EXISTS (
+              SELECT 1
+              FROM diary_access da
+              WHERE da.diary_id = d.id
+                AND da.user_id = ?
+                AND da.permission IN ('READ', 'READ_WRITE')
+          )
+      )
+  )
+LIMIT 1
+`
+
+type GetAccessibleDiaryByIDParams struct {
+	DiaryID int64
+	UserID  int64
+}
+
+func (q *Queries) GetAccessibleDiaryByID(ctx context.Context, arg GetAccessibleDiaryByIDParams) (Diary, error) {
+	row := q.db.QueryRowContext(ctx, getAccessibleDiaryByID, arg.DiaryID, arg.UserID, arg.UserID)
+	var i Diary
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.OwnerID,
+		&i.IsPrivate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
 }
 
 const getOwnedDiaryByID = `-- name: GetOwnedDiaryByID :one
@@ -71,6 +112,36 @@ func (q *Queries) GetOwnedDiaryByID(ctx context.Context, arg GetOwnedDiaryByIDPa
 	return i, err
 }
 
+const getOwnedDiaryForUpdate = `-- name: GetOwnedDiaryForUpdate :one
+SELECT id, name, description, owner_id, is_private, created_at, updated_at, deleted_at
+FROM diaries
+WHERE id = ?
+  AND owner_id = ?
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type GetOwnedDiaryForUpdateParams struct {
+	ID      int64
+	OwnerID int64
+}
+
+func (q *Queries) GetOwnedDiaryForUpdate(ctx context.Context, arg GetOwnedDiaryForUpdateParams) (Diary, error) {
+	row := q.db.QueryRowContext(ctx, getOwnedDiaryForUpdate, arg.ID, arg.OwnerID)
+	var i Diary
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.OwnerID,
+		&i.IsPrivate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const listAccessibleDiaries = `-- name: ListAccessibleDiaries :many
 SELECT d.id, d.name, d.description, d.owner_id, d.is_private, d.created_at, d.updated_at, d.deleted_at
 FROM diaries d
@@ -84,6 +155,7 @@ WHERE d.deleted_at IS NULL
               FROM diary_access da
               WHERE da.diary_id = d.id
                 AND da.user_id = ?
+                AND da.permission IN ('READ', 'READ_WRITE')
           )
       )
   )
@@ -132,4 +204,54 @@ func (q *Queries) ListAccessibleDiaries(ctx context.Context, arg ListAccessibleD
 		return nil, err
 	}
 	return items, nil
+}
+
+const softDeleteOwnedDiary = `-- name: SoftDeleteOwnedDiary :execrows
+UPDATE diaries
+SET deleted_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND owner_id = ?
+  AND deleted_at IS NULL
+`
+
+type SoftDeleteOwnedDiaryParams struct {
+	ID      int64
+	OwnerID int64
+}
+
+func (q *Queries) SoftDeleteOwnedDiary(ctx context.Context, arg SoftDeleteOwnedDiaryParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, softDeleteOwnedDiary, arg.ID, arg.OwnerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateOwnedDiary = `-- name: UpdateOwnedDiary :exec
+UPDATE diaries
+SET name = ?,
+    description = ?,
+    is_private = ?
+WHERE id = ?
+  AND owner_id = ?
+  AND deleted_at IS NULL
+`
+
+type UpdateOwnedDiaryParams struct {
+	Name        string
+	Description sql.NullString
+	IsPrivate   bool
+	ID          int64
+	OwnerID     int64
+}
+
+func (q *Queries) UpdateOwnedDiary(ctx context.Context, arg UpdateOwnedDiaryParams) error {
+	_, err := q.db.ExecContext(ctx, updateOwnedDiary,
+		arg.Name,
+		arg.Description,
+		arg.IsPrivate,
+		arg.ID,
+		arg.OwnerID,
+	)
+	return err
 }
