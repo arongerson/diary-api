@@ -7,6 +7,7 @@ package diarydb
 
 import (
 	"context"
+	"time"
 )
 
 const createDiaryAccess = `-- name: CreateDiaryAccess :exec
@@ -65,6 +66,73 @@ func (q *Queries) GetDiaryAccess(ctx context.Context, arg GetDiaryAccessParams) 
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listDiaryCollaborators = `-- name: ListDiaryCollaborators :many
+SELECT
+    da.diary_id,
+    da.user_id,
+    da.permission,
+    da.granted_by,
+    da.created_at,
+    da.updated_at,
+    u.username
+FROM diary_access da
+INNER JOIN users u
+    ON u.id = da.user_id
+WHERE da.diary_id = ?
+  AND u.deleted_at IS NULL
+ORDER BY
+    da.created_at DESC,
+    da.user_id DESC
+LIMIT ? OFFSET ?
+`
+
+type ListDiaryCollaboratorsParams struct {
+	DiaryID int64
+	Limit   int32
+	Offset  int32
+}
+
+type ListDiaryCollaboratorsRow struct {
+	DiaryID    int64
+	UserID     int64
+	Permission DiaryAccessPermission
+	GrantedBy  int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	Username   string
+}
+
+func (q *Queries) ListDiaryCollaborators(ctx context.Context, arg ListDiaryCollaboratorsParams) ([]ListDiaryCollaboratorsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDiaryCollaborators, arg.DiaryID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDiaryCollaboratorsRow{}
+	for rows.Next() {
+		var i ListDiaryCollaboratorsRow
+		if err := rows.Scan(
+			&i.DiaryID,
+			&i.UserID,
+			&i.Permission,
+			&i.GrantedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockAccessTargetUser = `-- name: LockAccessTargetUser :one

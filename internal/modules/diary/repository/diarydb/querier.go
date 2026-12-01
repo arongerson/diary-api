@@ -24,6 +24,7 @@ type Querier interface {
 	GetOwnedDiaryForUpdate(ctx context.Context, arg GetOwnedDiaryForUpdateParams) (Diary, error)
 	ListAccessibleDiaries(ctx context.Context, arg ListAccessibleDiariesParams) ([]Diary, error)
 	ListAccessibleDiaryEntries(ctx context.Context, arg ListAccessibleDiaryEntriesParams) ([]DiaryEntry, error)
+	ListDiaryCollaborators(ctx context.Context, arg ListDiaryCollaboratorsParams) ([]ListDiaryCollaboratorsRow, error)
 	LockAccessTargetUser(ctx context.Context, id int64) (int64, error)
 	LockDiaryAccessForEntryUpdate(ctx context.Context, arg LockDiaryAccessForEntryUpdateParams) (DiaryAccess, error)
 	LockDiaryForEntryUpdate(ctx context.Context, id int64) (Diary, error)

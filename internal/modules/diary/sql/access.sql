@@ -24,3 +24,22 @@ FROM diary_access
 WHERE diary_id = ?
   AND user_id = ?
 LIMIT 1;
+
+-- name: ListDiaryCollaborators :many
+SELECT
+    da.diary_id,
+    da.user_id,
+    da.permission,
+    da.granted_by,
+    da.created_at,
+    da.updated_at,
+    u.username
+FROM diary_access da
+INNER JOIN users u
+    ON u.id = da.user_id
+WHERE da.diary_id = ?
+  AND u.deleted_at IS NULL
+ORDER BY
+    da.created_at DESC,
+    da.user_id DESC
+LIMIT ? OFFSET ?;
