@@ -13,9 +13,11 @@ type Querier interface {
 	CreateDiary(ctx context.Context, arg CreateDiaryParams) (int64, error)
 	CreateDiaryAccess(ctx context.Context, arg CreateDiaryAccessParams) error
 	CreateDiaryEntry(ctx context.Context, arg CreateDiaryEntryParams) (int64, error)
+	GetAccessGrantForPermissionUpdate(ctx context.Context, arg GetAccessGrantForPermissionUpdateParams) (DiaryAccess, error)
 	GetAccessibleDiaryByID(ctx context.Context, arg GetAccessibleDiaryByIDParams) (Diary, error)
 	GetAccessibleDiaryEntry(ctx context.Context, arg GetAccessibleDiaryEntryParams) (DiaryEntry, error)
 	GetAccessibleDiaryForEntries(ctx context.Context, arg GetAccessibleDiaryForEntriesParams) (Diary, error)
+	GetActiveAccessTargetForUpdate(ctx context.Context, id int64) (int64, error)
 	GetCreatedDiaryEntry(ctx context.Context, id int64) (DiaryEntry, error)
 	GetDiaryAccess(ctx context.Context, arg GetDiaryAccessParams) (DiaryAccess, error)
 	GetDiaryAccessForEntryCreation(ctx context.Context, arg GetDiaryAccessForEntryCreationParams) (DiaryAccess, error)
@@ -31,6 +33,7 @@ type Querier interface {
 	LockEntryForUpdate(ctx context.Context, arg LockEntryForUpdateParams) (DiaryEntry, error)
 	SoftDeleteDiaryEntry(ctx context.Context, arg SoftDeleteDiaryEntryParams) (int64, error)
 	SoftDeleteOwnedDiary(ctx context.Context, arg SoftDeleteOwnedDiaryParams) (int64, error)
+	UpdateDiaryAccessPermission(ctx context.Context, arg UpdateDiaryAccessPermissionParams) error
 	UpdateDiaryEntry(ctx context.Context, arg UpdateDiaryEntryParams) (int64, error)
 	UpdateOwnedDiary(ctx context.Context, arg UpdateOwnedDiaryParams) error
 }

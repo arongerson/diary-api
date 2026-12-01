@@ -41,6 +41,48 @@ func (q *Queries) CreateDiaryAccess(ctx context.Context, arg CreateDiaryAccessPa
 	return err
 }
 
+const getAccessGrantForPermissionUpdate = `-- name: GetAccessGrantForPermissionUpdate :one
+SELECT diary_id, user_id, permission, granted_by, created_at, updated_at
+FROM diary_access
+WHERE diary_id = ?
+  AND user_id = ?
+FOR UPDATE
+`
+
+type GetAccessGrantForPermissionUpdateParams struct {
+	DiaryID int64
+	UserID  int64
+}
+
+func (q *Queries) GetAccessGrantForPermissionUpdate(ctx context.Context, arg GetAccessGrantForPermissionUpdateParams) (DiaryAccess, error) {
+	row := q.db.QueryRowContext(ctx, getAccessGrantForPermissionUpdate, arg.DiaryID, arg.UserID)
+	var i DiaryAccess
+	err := row.Scan(
+		&i.DiaryID,
+		&i.UserID,
+		&i.Permission,
+		&i.GrantedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getActiveAccessTargetForUpdate = `-- name: GetActiveAccessTargetForUpdate :one
+SELECT id
+FROM users
+WHERE id = ?
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetActiveAccessTargetForUpdate(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getActiveAccessTargetForUpdate, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const getDiaryAccess = `-- name: GetDiaryAccess :one
 SELECT diary_id, user_id, permission, granted_by, created_at, updated_at
 FROM diary_access
@@ -148,4 +190,24 @@ func (q *Queries) LockAccessTargetUser(ctx context.Context, id int64) (int64, er
 	var id_2 int64
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const updateDiaryAccessPermission = `-- name: UpdateDiaryAccessPermission :exec
+UPDATE diary_access
+SET
+    permission = ?,
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE diary_id = ?
+  AND user_id = ?
+`
+
+type UpdateDiaryAccessPermissionParams struct {
+	Permission DiaryAccessPermission
+	DiaryID    int64
+	UserID     int64
+}
+
+func (q *Queries) UpdateDiaryAccessPermission(ctx context.Context, arg UpdateDiaryAccessPermissionParams) error {
+	_, err := q.db.ExecContext(ctx, updateDiaryAccessPermission, arg.Permission, arg.DiaryID, arg.UserID)
+	return err
 }

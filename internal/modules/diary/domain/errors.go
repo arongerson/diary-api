@@ -24,4 +24,20 @@ var (
 	ErrInvalidDiaryDescription = errors.New(
 		"invalid diary description",
 	)
+
+	ErrAccessGrantNotFound = errors.New(
+		"access grant not found",
+	)
+
+	ErrInvalidAccessTarget = errors.New(
+		"invalid access target",
+	)
+
+	ErrCannotModifyOwnerAccess = errors.New(
+		"cannot modify diary owner access",
+	)
+
+	ErrInvalidPermissionUpdate = errors.New(
+		"invalid permission update",
+	)
 )

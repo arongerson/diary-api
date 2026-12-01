@@ -43,3 +43,27 @@ ORDER BY
     da.created_at DESC,
     da.user_id DESC
 LIMIT ? OFFSET ?;
+
+-- name: GetAccessGrantForPermissionUpdate :one
+SELECT *
+FROM diary_access
+WHERE diary_id = ?
+  AND user_id = ?
+FOR UPDATE;
+
+
+-- name: GetActiveAccessTargetForUpdate :one
+SELECT id
+FROM users
+WHERE id = ?
+  AND deleted_at IS NULL
+FOR UPDATE;
+
+
+-- name: UpdateDiaryAccessPermission :exec
+UPDATE diary_access
+SET
+    permission = ?,
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE diary_id = ?
+  AND user_id = ?;
