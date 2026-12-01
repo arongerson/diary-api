@@ -444,6 +444,39 @@ func (q *Queries) LockEntryForUpdate(ctx context.Context, arg LockEntryForUpdate
 	return i, err
 }
 
+const softDeleteDiaryEntry = `-- name: SoftDeleteDiaryEntry :execrows
+UPDATE diary_entries
+SET
+    deleted_at = CURRENT_TIMESTAMP(6),
+    updated_at = CURRENT_TIMESTAMP(6),
+    updated_by = ?,
+    version = version + 1
+WHERE id = ?
+  AND diary_id = ?
+  AND version = ?
+  AND deleted_at IS NULL
+`
+
+type SoftDeleteDiaryEntryParams struct {
+	UpdatedBy       int64
+	EntryID         int64
+	DiaryID         int64
+	ExpectedVersion int64
+}
+
+func (q *Queries) SoftDeleteDiaryEntry(ctx context.Context, arg SoftDeleteDiaryEntryParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, softDeleteDiaryEntry,
+		arg.UpdatedBy,
+		arg.EntryID,
+		arg.DiaryID,
+		arg.ExpectedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateDiaryEntry = `-- name: UpdateDiaryEntry :execrows
 UPDATE diary_entries
 SET

@@ -50,4 +50,12 @@ var (
 	ErrEntryVersionConflict = errors.New(
 		"entry version conflict",
 	)
+
+	ErrInvalidEntryDelete = errors.New(
+		"invalid entry deletion",
+	)
+
+	ErrEntryDeleteForbidden = errors.New(
+		"entry deletion forbidden",
+	)
 )

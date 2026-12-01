@@ -306,6 +306,26 @@ func writeEntryError(
 		)
 		return
 
+	case errors.Is(err, domain.ErrInvalidEntryDelete):
+		response.Error(
+			w,
+			http.StatusBadRequest,
+			"VALIDATION_ERROR",
+			"A valid entry version is required",
+			nil,
+		)
+		return
+
+	case errors.Is(err, domain.ErrEntryDeleteForbidden):
+		response.Error(
+			w,
+			http.StatusForbidden,
+			"ENTRY_DELETE_FORBIDDEN",
+			"You cannot delete this diary entry",
+			nil,
+		)
+		return
+
 	default:
 		slog.Error(
 			"diary entry operation failed",

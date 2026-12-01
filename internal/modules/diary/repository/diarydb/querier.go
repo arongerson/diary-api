@@ -25,6 +25,7 @@ type Querier interface {
 	LockDiaryAccessForEntryUpdate(ctx context.Context, arg LockDiaryAccessForEntryUpdateParams) (DiaryAccess, error)
 	LockDiaryForEntryUpdate(ctx context.Context, id int64) (Diary, error)
 	LockEntryForUpdate(ctx context.Context, arg LockEntryForUpdateParams) (DiaryEntry, error)
+	SoftDeleteDiaryEntry(ctx context.Context, arg SoftDeleteDiaryEntryParams) (int64, error)
 	SoftDeleteOwnedDiary(ctx context.Context, arg SoftDeleteOwnedDiaryParams) (int64, error)
 	UpdateDiaryEntry(ctx context.Context, arg UpdateDiaryEntryParams) (int64, error)
 	UpdateOwnedDiary(ctx context.Context, arg UpdateOwnedDiaryParams) error

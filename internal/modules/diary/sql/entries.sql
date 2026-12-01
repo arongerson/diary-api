@@ -156,3 +156,15 @@ WHERE id = sqlc.arg(entry_id)
   AND diary_id = sqlc.arg(diary_id)
   AND version = sqlc.arg(expected_version)
   AND deleted_at IS NULL;
+
+-- name: SoftDeleteDiaryEntry :execrows
+UPDATE diary_entries
+SET
+    deleted_at = CURRENT_TIMESTAMP(6),
+    updated_at = CURRENT_TIMESTAMP(6),
+    updated_by = sqlc.arg(updated_by),
+    version = version + 1
+WHERE id = sqlc.arg(entry_id)
+  AND diary_id = sqlc.arg(diary_id)
+  AND version = sqlc.arg(expected_version)
+  AND deleted_at IS NULL;
