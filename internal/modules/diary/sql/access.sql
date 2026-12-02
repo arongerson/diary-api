@@ -67,3 +67,8 @@ SET
     updated_at = CURRENT_TIMESTAMP(6)
 WHERE diary_id = ?
   AND user_id = ?;
+
+-- name: DeleteDiaryAccess :execrows
+DELETE FROM diary_access
+WHERE diary_id = ?
+  AND user_id = ?;

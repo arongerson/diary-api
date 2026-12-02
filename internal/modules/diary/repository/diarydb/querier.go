@@ -13,6 +13,7 @@ type Querier interface {
 	CreateDiary(ctx context.Context, arg CreateDiaryParams) (int64, error)
 	CreateDiaryAccess(ctx context.Context, arg CreateDiaryAccessParams) error
 	CreateDiaryEntry(ctx context.Context, arg CreateDiaryEntryParams) (int64, error)
+	DeleteDiaryAccess(ctx context.Context, arg DeleteDiaryAccessParams) (int64, error)
 	GetAccessGrantForPermissionUpdate(ctx context.Context, arg GetAccessGrantForPermissionUpdateParams) (DiaryAccess, error)
 	GetAccessibleDiaryByID(ctx context.Context, arg GetAccessibleDiaryByIDParams) (Diary, error)
 	GetAccessibleDiaryEntry(ctx context.Context, arg GetAccessibleDiaryEntryParams) (DiaryEntry, error)

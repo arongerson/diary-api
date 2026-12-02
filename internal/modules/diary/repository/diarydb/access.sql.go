@@ -41,6 +41,25 @@ func (q *Queries) CreateDiaryAccess(ctx context.Context, arg CreateDiaryAccessPa
 	return err
 }
 
+const deleteDiaryAccess = `-- name: DeleteDiaryAccess :execrows
+DELETE FROM diary_access
+WHERE diary_id = ?
+  AND user_id = ?
+`
+
+type DeleteDiaryAccessParams struct {
+	DiaryID int64
+	UserID  int64
+}
+
+func (q *Queries) DeleteDiaryAccess(ctx context.Context, arg DeleteDiaryAccessParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteDiaryAccess, arg.DiaryID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getAccessGrantForPermissionUpdate = `-- name: GetAccessGrantForPermissionUpdate :one
 SELECT diary_id, user_id, permission, granted_by, created_at, updated_at
 FROM diary_access

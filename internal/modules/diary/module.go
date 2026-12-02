@@ -22,6 +22,7 @@ type Module struct {
 	accessHandler        *handler.AccessHandler
 	accessReadHandler    *handler.AccessReadHandler
 	accessUpdateHandler  *handler.AccessUpdateHandler
+	accessRevokeHandler  *handler.AccessRevokeHandler
 	authenticate         func(http.Handler) http.Handler
 }
 
@@ -43,6 +44,7 @@ func NewModule(
 	accessService := service.NewAccessService(accessRepository)
 	accessReadService := service.NewAccessReadService(accessRepository)
 	accessUpdateService := service.NewAccessUpdateService(accessRepository)
+	accessRevokeService := service.NewAccessRevokeService(accessRepository)
 
 	return &Module{
 		diaryHandler:         handler.NewDiaryHandler(diaryService),
@@ -55,6 +57,7 @@ func NewModule(
 		accessHandler:        handler.NewAccessHandler(accessService),
 		accessReadHandler:    handler.NewAccessReadHandler(accessReadService),
 		accessUpdateHandler:  handler.NewAccessUpdateHandler(accessUpdateService),
+		accessRevokeHandler:  handler.NewAccessRevokeHandler(accessRevokeService),
 		authenticate:         authenticate,
 	}
 }
@@ -75,5 +78,6 @@ func (m *Module) RegisterRoutes(router chi.Router) {
 		r.Post("/{id}/access", m.accessHandler.Grant)
 		r.Get("/{id}/access", m.accessReadHandler.List)
 		r.Patch("/{id}/access/{userId}", m.accessUpdateHandler.UpdatePermission)
+		r.Delete("/{id}/access/{userId}", m.accessRevokeHandler.Revoke)
 	})
 }

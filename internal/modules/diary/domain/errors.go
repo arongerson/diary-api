@@ -40,4 +40,8 @@ var (
 	ErrInvalidPermissionUpdate = errors.New(
 		"invalid permission update",
 	)
+
+	ErrCannotRevokeOwnerAccess = errors.New(
+		"cannot revoke diary owner access",
+	)
 )
