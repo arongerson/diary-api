@@ -209,6 +209,14 @@ func TestCreateEntryHandler(t *testing.T) {
 			wantCall:   true,
 		},
 		{
+			name:       "entry_creation_forbidden",
+			body:       validBody,
+			serviceErr: domain.ErrEntryCreateForbidden,
+			wantStatus: 403,
+			wantCode:   "ENTRY_CREATE_FORBIDDEN",
+			wantCall:   true,
+		},
+		{
 			name:       "invalid_title",
 			body:       validBody,
 			serviceErr: domain.ErrInvalidEntryTitle,

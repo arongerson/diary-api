@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 
@@ -47,75 +48,38 @@ func (r *AccessRepository) Grant(
 
 	queries := r.queries.WithTx(tx)
 
-	// 1. Lock the parent diary.
+	// 1. Load authorization facts under the diary lock.
 
-	diary, err := queries.LockDiaryForEntryUpdate(
+	authContext, err := loadLockedAuthorization(
 		ctx,
+		queries,
+		actorID,
 		diaryID,
 	)
 
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, domain.ErrDiaryNotFound
-	}
-
 	if err != nil {
-		return nil, fmt.Errorf(
-			"lock diary for access grant: %w",
-			err,
-		)
+		return nil, err
 	}
 
-	// 2. Verify ownership.
+	// 2. Apply the centralized authorization policy.
 
-	if diary.OwnerID != actorID {
+	if err := authorizeAccessManagement(
+		authorization.GrantAccess,
+		authContext,
+	); err != nil {
 
-		// A private diary is invisible to non-owners.
-
-		if diary.IsPrivate {
-			return nil, domain.ErrDiaryNotFound
-		}
-
-		// Distinguish collaborators from unrelated users.
-
-		access, err :=
-			queries.LockDiaryAccessForEntryUpdate(
-				ctx,
-				diarydb.LockDiaryAccessForEntryUpdateParams{
-					DiaryID: diaryID,
-					UserID:  actorID,
-				},
-			)
-
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, domain.ErrDiaryNotFound
-		}
-
-		if err != nil {
-			return nil, fmt.Errorf(
-				"check actor diary access: %w",
-				err,
-			)
-		}
-
-		switch string(access.Permission) {
-		case "READ", "READ_WRITE":
-			return nil,
-				domain.ErrAccessManagementForbidden
-
-		default:
-			return nil, domain.ErrDiaryNotFound
-		}
+		return nil, err
 	}
 
 	// 3. Reject new grants on private diaries.
 
-	if diary.IsPrivate {
+	if authContext.Diary.IsPrivate {
 		return nil, domain.ErrDiaryIsPrivate
 	}
 
 	// 4. Prevent granting access to the owner.
 
-	if targetUserID == actorID {
+	if targetUserID == authContext.Diary.OwnerID {
 		return nil, domain.ErrSelfAccessGrant
 	}
 
@@ -152,6 +116,7 @@ func (r *AccessRepository) Grant(
 	)
 
 	if err != nil {
+
 		var mysqlErr *mysql.MySQLError
 
 		if errors.As(err, &mysqlErr) &&
@@ -198,6 +163,7 @@ func (r *AccessRepository) Grant(
 func toDomainAccess(
 	row diarydb.DiaryAccess,
 ) *domain.DiaryAccess {
+
 	return &domain.DiaryAccess{
 		DiaryID: row.DiaryID,
 		UserID:  row.UserID,

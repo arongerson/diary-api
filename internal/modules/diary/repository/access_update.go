@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 )
@@ -31,67 +32,32 @@ func (r *AccessRepository) UpdatePermission(
 
 	queries := r.queries.WithTx(tx)
 
-	// 1. Lock the parent diary.
+	// 1. Load authorization facts under the diary lock.
 
-	diary, err := queries.LockDiaryForEntryUpdate(
+	authContext, err := loadLockedAuthorization(
 		ctx,
+		queries,
+		actorID,
 		diaryID,
 	)
 
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, domain.ErrDiaryNotFound
-	}
-
 	if err != nil {
-		return nil, fmt.Errorf(
-			"lock diary for permission update: %w",
-			err,
-		)
+		return nil, err
 	}
 
-	// 2. Verify ownership.
+	// 2. Apply the centralized authorization policy.
 
-	if diary.OwnerID != actorID {
+	if err := authorizeAccessManagement(
+		authorization.UpdateAccess,
+		authContext,
+	); err != nil {
 
-		if diary.IsPrivate {
-			return nil, domain.ErrDiaryNotFound
-		}
-
-		actorAccess, err :=
-			queries.LockDiaryAccessForEntryUpdate(
-				ctx,
-				diarydb.LockDiaryAccessForEntryUpdateParams{
-					DiaryID: diaryID,
-					UserID:  actorID,
-				},
-			)
-
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, domain.ErrDiaryNotFound
-		}
-
-		if err != nil {
-			return nil, fmt.Errorf(
-				"check permission management access: %w",
-				err,
-			)
-		}
-
-		actorPermission := domain.AccessPermission(
-			actorAccess.Permission,
-		)
-
-		if actorPermission.IsValid() {
-			return nil,
-				domain.ErrAccessManagementForbidden
-		}
-
-		return nil, domain.ErrDiaryNotFound
+		return nil, err
 	}
 
 	// 3. Owners do not have collaborator permissions.
 
-	if targetUserID == diary.OwnerID {
+	if targetUserID == authContext.Diary.OwnerID {
 		return nil, domain.ErrCannotModifyOwnerAccess
 	}
 

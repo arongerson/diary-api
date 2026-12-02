@@ -15,8 +15,26 @@ import (
 const countAccessibleDiaryEntries = `-- name: CountAccessibleDiaryEntries :one
 SELECT COUNT(*)
 FROM diary_entries e
+JOIN diaries d ON d.id = e.diary_id
 WHERE e.diary_id = ?
   AND e.deleted_at IS NULL
+  AND d.deleted_at IS NULL
+  AND (
+      d.owner_id = ?
+      OR (
+          d.is_private = FALSE
+          AND EXISTS (
+              SELECT 1
+              FROM diary_access da
+              WHERE da.diary_id = d.id
+                AND da.user_id = ?
+                AND da.permission IN (
+                    'READ',
+                    'READ_WRITE'
+                )
+          )
+      )
+  )
   AND (
       e.is_private = FALSE
       OR e.owner_id = ?
@@ -35,6 +53,8 @@ type CountAccessibleDiaryEntriesParams struct {
 func (q *Queries) CountAccessibleDiaryEntries(ctx context.Context, arg CountAccessibleDiaryEntriesParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countAccessibleDiaryEntries,
 		arg.DiaryID,
+		arg.UserID,
+		arg.UserID,
 		arg.UserID,
 		arg.FromDate,
 		arg.ToDate,
@@ -234,62 +254,29 @@ func (q *Queries) GetCreatedDiaryEntry(ctx context.Context, id int64) (DiaryEntr
 	return i, err
 }
 
-const getDiaryAccessForEntryCreation = `-- name: GetDiaryAccessForEntryCreation :one
-SELECT diary_id, user_id, permission, granted_by, created_at, updated_at
-FROM diary_access
-WHERE diary_id = ?
-  AND user_id = ?
-FOR UPDATE
-`
-
-type GetDiaryAccessForEntryCreationParams struct {
-	DiaryID int64
-	UserID  int64
-}
-
-func (q *Queries) GetDiaryAccessForEntryCreation(ctx context.Context, arg GetDiaryAccessForEntryCreationParams) (DiaryAccess, error) {
-	row := q.db.QueryRowContext(ctx, getDiaryAccessForEntryCreation, arg.DiaryID, arg.UserID)
-	var i DiaryAccess
-	err := row.Scan(
-		&i.DiaryID,
-		&i.UserID,
-		&i.Permission,
-		&i.GrantedBy,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const getDiaryForEntryCreation = `-- name: GetDiaryForEntryCreation :one
-SELECT id, name, description, owner_id, is_private, created_at, updated_at, deleted_at
-FROM diaries
-WHERE id = ?
-  AND deleted_at IS NULL
-FOR UPDATE
-`
-
-func (q *Queries) GetDiaryForEntryCreation(ctx context.Context, id int64) (Diary, error) {
-	row := q.db.QueryRowContext(ctx, getDiaryForEntryCreation, id)
-	var i Diary
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Description,
-		&i.OwnerID,
-		&i.IsPrivate,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeletedAt,
-	)
-	return i, err
-}
-
 const listAccessibleDiaryEntries = `-- name: ListAccessibleDiaryEntries :many
 SELECT e.id, e.diary_id, e.owner_id, e.title, e.description, e.occurred_at, e.latitude, e.longitude, e.key_values, e.is_private, e.version, e.updated_by, e.created_at, e.updated_at, e.deleted_at
 FROM diary_entries e
+JOIN diaries d ON d.id = e.diary_id
 WHERE e.diary_id = ?
   AND e.deleted_at IS NULL
+  AND d.deleted_at IS NULL
+  AND (
+      d.owner_id = ?
+      OR (
+          d.is_private = FALSE
+          AND EXISTS (
+              SELECT 1
+              FROM diary_access da
+              WHERE da.diary_id = d.id
+                AND da.user_id = ?
+                AND da.permission IN (
+                    'READ',
+                    'READ_WRITE'
+                )
+          )
+      )
+  )
   AND (
       e.is_private = FALSE
       OR e.owner_id = ?
@@ -313,6 +300,8 @@ type ListAccessibleDiaryEntriesParams struct {
 func (q *Queries) ListAccessibleDiaryEntries(ctx context.Context, arg ListAccessibleDiaryEntriesParams) ([]DiaryEntry, error) {
 	rows, err := q.db.QueryContext(ctx, listAccessibleDiaryEntries,
 		arg.DiaryID,
+		arg.UserID,
+		arg.UserID,
 		arg.UserID,
 		arg.FromDate,
 		arg.ToDate,

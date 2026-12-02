@@ -814,6 +814,7 @@ func TestGrantedAccessEntryPermissions(t *testing.T) {
 	})
 
 	t.Run("reader_cannot_create_entry", func(t *testing.T) {
+
 		recorder := createEntryRequest(
 			router,
 			reader.Token,
@@ -824,7 +825,7 @@ func TestGrantedAccessEntryPermissions(t *testing.T) {
 		assertLoginStatus(
 			t,
 			recorder,
-			http.StatusNotFound,
+			http.StatusForbidden,
 		)
 	})
 

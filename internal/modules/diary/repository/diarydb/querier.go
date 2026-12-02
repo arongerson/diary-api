@@ -21,8 +21,6 @@ type Querier interface {
 	GetActiveAccessTargetForUpdate(ctx context.Context, id int64) (int64, error)
 	GetCreatedDiaryEntry(ctx context.Context, id int64) (DiaryEntry, error)
 	GetDiaryAccess(ctx context.Context, arg GetDiaryAccessParams) (DiaryAccess, error)
-	GetDiaryAccessForEntryCreation(ctx context.Context, arg GetDiaryAccessForEntryCreationParams) (DiaryAccess, error)
-	GetDiaryForEntryCreation(ctx context.Context, id int64) (Diary, error)
 	GetOwnedDiaryByID(ctx context.Context, arg GetOwnedDiaryByIDParams) (Diary, error)
 	GetOwnedDiaryForUpdate(ctx context.Context, arg GetOwnedDiaryForUpdateParams) (Diary, error)
 	ListAccessibleDiaries(ctx context.Context, arg ListAccessibleDiariesParams) ([]Diary, error)

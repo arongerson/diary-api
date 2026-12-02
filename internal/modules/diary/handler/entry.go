@@ -286,6 +286,16 @@ func writeEntryError(
 		)
 		return
 
+	case errors.Is(err, domain.ErrEntryCreateForbidden):
+		response.Error(
+			w,
+			http.StatusForbidden,
+			"ENTRY_CREATE_FORBIDDEN",
+			"You cannot create entries in this diary",
+			nil,
+		)
+		return
+
 	case errors.Is(err, domain.ErrEntryUpdateForbidden):
 		response.Error(
 			w,
@@ -301,7 +311,7 @@ func writeEntryError(
 			w,
 			http.StatusConflict,
 			"ENTRY_VERSION_CONFLICT",
-			"The entry has changed. Reload it before updating.",
+			"The entry has changed. Reload it before retrying.",
 			nil,
 		)
 		return

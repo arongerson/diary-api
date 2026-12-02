@@ -254,7 +254,7 @@ func writeDiaryReadError(
 
 	default:
 		slog.Error(
-			"diary retrieval failed",
+			"diary operation failed",
 			"error", err,
 		)
 

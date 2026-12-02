@@ -2,10 +2,9 @@ package repository
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 )
@@ -30,70 +29,36 @@ func (r *AccessRepository) Revoke(
 
 	queries := r.queries.WithTx(tx)
 
-	// 1. Lock the parent diary.
+	// 1. Load authorization facts under the diary lock.
 
-	diary, err := queries.LockDiaryForEntryUpdate(
+	authContext, err := loadLockedAuthorization(
 		ctx,
+		queries,
+		actorID,
 		diaryID,
 	)
 
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.ErrDiaryNotFound
-	}
-
 	if err != nil {
-		return fmt.Errorf(
-			"lock diary for access revocation: %w",
-			err,
-		)
+		return err
 	}
 
-	// 2. Verify diary ownership.
+	// 2. Apply the centralized policy.
 
-	if diary.OwnerID != actorID {
+	if err := authorizeAccessManagement(
+		authorization.RevokeAccess,
+		authContext,
+	); err != nil {
 
-		if diary.IsPrivate {
-			return domain.ErrDiaryNotFound
-		}
-
-		actorAccess, err :=
-			queries.LockDiaryAccessForEntryUpdate(
-				ctx,
-				diarydb.LockDiaryAccessForEntryUpdateParams{
-					DiaryID: diaryID,
-					UserID:  actorID,
-				},
-			)
-
-		if errors.Is(err, sql.ErrNoRows) {
-			return domain.ErrDiaryNotFound
-		}
-
-		if err != nil {
-			return fmt.Errorf(
-				"check access revocation authorization: %w",
-				err,
-			)
-		}
-
-		permission := domain.AccessPermission(
-			actorAccess.Permission,
-		)
-
-		if permission.IsValid() {
-			return domain.ErrAccessManagementForbidden
-		}
-
-		return domain.ErrDiaryNotFound
+		return err
 	}
 
 	// 3. Ownership cannot be revoked.
 
-	if targetUserID == diary.OwnerID {
+	if targetUserID == authContext.Diary.OwnerID {
 		return domain.ErrCannotRevokeOwnerAccess
 	}
 
-	// 4. Delete the existing access grant.
+	// 4. Remove the access grant.
 
 	affected, err := queries.DeleteDiaryAccess(
 		ctx,
@@ -110,7 +75,7 @@ func (r *AccessRepository) Revoke(
 		)
 	}
 
-	// 5. Verify the deletion.
+	// 5. Verify deletion.
 
 	if affected == 0 {
 		return domain.ErrAccessGrantNotFound
@@ -123,7 +88,7 @@ func (r *AccessRepository) Revoke(
 		)
 	}
 
-	// 6. Commit the transaction.
+	// 6. Commit.
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf(

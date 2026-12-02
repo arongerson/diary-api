@@ -28,6 +28,7 @@ func (r *EntryRepository) Create(
 	ctx context.Context,
 	entry *domain.DiaryEntry,
 ) (*domain.DiaryEntry, error) {
+
 	tx, err := r.db.BeginTx(ctx, nil)
 
 	if err != nil {
@@ -41,57 +42,34 @@ func (r *EntryRepository) Create(
 
 	queries := r.queries.WithTx(tx)
 
-	// Lock the parent diary first.
-	diary, err := queries.GetDiaryForEntryCreation(
+	// 1. Load authorization facts under the diary lock.
+
+	authContext, err := loadLockedAuthorization(
 		ctx,
+		queries,
+		entry.OwnerID,
 		entry.DiaryID,
 	)
 
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, domain.ErrDiaryNotFound
-	}
-
 	if err != nil {
-		return nil, fmt.Errorf(
-			"lock parent diary: %w",
-			err,
-		)
+		return nil, err
 	}
 
-	// The diary owner has write access.
-	// Other users require explicit READ_WRITE access.
-	if diary.OwnerID != entry.OwnerID {
-		if diary.IsPrivate {
-			return nil, domain.ErrDiaryNotFound
-		}
+	// 2. Apply centralized creation authorization.
 
-		access, err := queries.GetDiaryAccessForEntryCreation(
-			ctx,
-			diarydb.GetDiaryAccessForEntryCreationParams{
-				DiaryID: entry.DiaryID,
-				UserID:  entry.OwnerID,
-			},
-		)
-
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, domain.ErrDiaryNotFound
-		}
-
-		if err != nil {
-			return nil, fmt.Errorf(
-				"retrieve diary write permission: %w",
-				err,
-			)
-		}
-
-		if string(access.Permission) != "READ_WRITE" {
-			return nil, domain.ErrDiaryNotFound
-		}
+	if err := authorizeEntryCreation(
+		authContext,
+	); err != nil {
+		return nil, err
 	}
+
+	// 3. Encode geographical coordinates.
 
 	latitude, longitude := encodeEntryLocation(
 		entry.Location,
 	)
+
+	// 4. Encode custom metadata.
 
 	metadata := entry.KeyValues
 
@@ -107,6 +85,8 @@ func (r *EntryRepository) Create(
 			err,
 		)
 	}
+
+	// 5. Insert the entry.
 
 	entryID, err := queries.CreateDiaryEntry(
 		ctx,
@@ -131,6 +111,8 @@ func (r *EntryRepository) Create(
 		)
 	}
 
+	// 6. Retrieve the persisted entry.
+
 	row, err := queries.GetCreatedDiaryEntry(
 		ctx,
 		entryID,
@@ -151,6 +133,8 @@ func (r *EntryRepository) Create(
 			err,
 		)
 	}
+
+	// 7. Commit before returning success.
 
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf(

@@ -866,13 +866,13 @@ func TestImmediatePermissionEnforcement(t *testing.T) {
 
 	// 1. READ permission cannot create entries.
 	//
-	// Preserve the existing Phase 3.4 behavior:
-	// entry creation returns 404 instead of 403.
+	// Phase 4.5.4: an accessible diary with insufficient
+	// write permissions returns 403 Forbidden.
 
 	assertLoginStatus(
 		t,
 		createEntry(),
-		http.StatusNotFound,
+		http.StatusForbidden,
 	)
 
 	// 2. Upgrade to READ_WRITE.
@@ -924,7 +924,7 @@ func TestImmediatePermissionEnforcement(t *testing.T) {
 		assertLoginStatus(
 			t,
 			createEntry(),
-			http.StatusNotFound,
+			http.StatusForbidden,
 		)
 	})
 

@@ -58,4 +58,8 @@ var (
 	ErrEntryDeleteForbidden = errors.New(
 		"entry deletion forbidden",
 	)
+
+	ErrEntryCreateForbidden = errors.New(
+		"entry creation forbidden",
+	)
 )

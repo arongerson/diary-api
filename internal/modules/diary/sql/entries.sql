@@ -1,19 +1,3 @@
--- name: GetDiaryForEntryCreation :one
-SELECT *
-FROM diaries
-WHERE id = ?
-  AND deleted_at IS NULL
-FOR UPDATE;
-
-
--- name: GetDiaryAccessForEntryCreation :one
-SELECT *
-FROM diary_access
-WHERE diary_id = ?
-  AND user_id = ?
-FOR UPDATE;
-
-
 -- name: CreateDiaryEntry :execlastid
 INSERT INTO diary_entries (
     diary_id,
@@ -93,8 +77,26 @@ LIMIT 1;
 -- name: ListAccessibleDiaryEntries :many
 SELECT e.*
 FROM diary_entries e
+JOIN diaries d ON d.id = e.diary_id
 WHERE e.diary_id = sqlc.arg(diary_id)
   AND e.deleted_at IS NULL
+  AND d.deleted_at IS NULL
+  AND (
+      d.owner_id = sqlc.arg(user_id)
+      OR (
+          d.is_private = FALSE
+          AND EXISTS (
+              SELECT 1
+              FROM diary_access da
+              WHERE da.diary_id = d.id
+                AND da.user_id = sqlc.arg(user_id)
+                AND da.permission IN (
+                    'READ',
+                    'READ_WRITE'
+                )
+          )
+      )
+  )
   AND (
       e.is_private = FALSE
       OR e.owner_id = sqlc.arg(user_id)
@@ -108,8 +110,26 @@ OFFSET ?;
 -- name: CountAccessibleDiaryEntries :one
 SELECT COUNT(*)
 FROM diary_entries e
+JOIN diaries d ON d.id = e.diary_id
 WHERE e.diary_id = sqlc.arg(diary_id)
   AND e.deleted_at IS NULL
+  AND d.deleted_at IS NULL
+  AND (
+      d.owner_id = sqlc.arg(user_id)
+      OR (
+          d.is_private = FALSE
+          AND EXISTS (
+              SELECT 1
+              FROM diary_access da
+              WHERE da.diary_id = d.id
+                AND da.user_id = sqlc.arg(user_id)
+                AND da.permission IN (
+                    'READ',
+                    'READ_WRITE'
+                )
+          )
+      )
+  )
   AND (
       e.is_private = FALSE
       OR e.owner_id = sqlc.arg(user_id)

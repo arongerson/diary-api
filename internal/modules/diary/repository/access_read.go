@@ -2,10 +2,9 @@ package repository
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 )
@@ -31,68 +30,33 @@ func (r *AccessRepository) List(
 
 	queries := r.queries.WithTx(tx)
 
-	// 1. Lock the parent diary.
+	// 1. Load authorization facts under the diary lock.
 
-	diary, err := queries.LockDiaryForEntryUpdate(
+	authContext, err := loadLockedAuthorization(
 		ctx,
+		queries,
+		actorID,
 		diaryID,
 	)
 
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, domain.ErrDiaryNotFound
-	}
-
 	if err != nil {
-		return nil, fmt.Errorf(
-			"lock diary for collaborator listing: %w",
-			err,
-		)
+		return nil, err
 	}
 
-	// 2. Verify ownership.
+	// 2. Apply the centralized authorization policy.
 
-	if diary.OwnerID != actorID {
+	if err := authorizeAccessManagement(
+		authorization.ListCollaborators,
+		authContext,
+	); err != nil {
 
-		if diary.IsPrivate {
-			return nil, domain.ErrDiaryNotFound
-		}
-
-		access, err :=
-			queries.LockDiaryAccessForEntryUpdate(
-				ctx,
-				diarydb.LockDiaryAccessForEntryUpdateParams{
-					DiaryID: diaryID,
-					UserID:  actorID,
-				},
-			)
-
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, domain.ErrDiaryNotFound
-		}
-
-		if err != nil {
-			return nil, fmt.Errorf(
-				"check collaborator listing permission: %w",
-				err,
-			)
-		}
-
-		permission := domain.AccessPermission(
-			access.Permission,
-		)
-
-		if permission.IsValid() {
-			return nil,
-				domain.ErrAccessManagementForbidden
-		}
-
-		return nil, domain.ErrDiaryNotFound
+		return nil, err
 	}
 
 	// 3. Retrieve collaborators.
 	//
-	// Do not reject private diaries here.
-	// Owners may retrieve dormant grants.
+	// Owners may retrieve dormant grants
+	// even when the diary is private.
 
 	rows, err := queries.ListDiaryCollaborators(
 		ctx,
@@ -119,6 +83,7 @@ func (r *AccessRepository) List(
 	)
 
 	for _, row := range rows {
+
 		collaborators = append(
 			collaborators,
 			&domain.DiaryCollaborator{

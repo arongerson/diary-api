@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strconv"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 )
@@ -33,97 +33,32 @@ func (r *EntryRepository) Update(
 
 	queries := r.queries.WithTx(tx)
 
-	// 1. Lock the parent diary.
+	// 1. Lock diary, permission and entry records.
 
-	diary, err := queries.LockDiaryForEntryUpdate(
-		ctx,
-		diaryID,
-	)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, domain.ErrEntryNotFound
-	}
+	authContext, row, err :=
+		loadLockedEntryAuthorization(
+			ctx,
+			queries,
+			userID,
+			diaryID,
+			entryID,
+		)
 
 	if err != nil {
-		return nil, fmt.Errorf(
-			"lock parent diary: %w",
-			err,
-		)
+		return nil, err
 	}
 
-	canWrite := diary.OwnerID == userID
+	// 2. Apply centralized update authorization.
 
-	// 2. Check collaborator permissions.
+	if err := authorizeEntryMutation(
+		authorization.UpdateEntry,
+		authContext,
+	); err != nil {
 
-	if diary.OwnerID != userID {
-		if diary.IsPrivate {
-			return nil, domain.ErrEntryNotFound
-		}
-
-		access, err :=
-			queries.LockDiaryAccessForEntryUpdate(
-				ctx,
-				diarydb.LockDiaryAccessForEntryUpdateParams{
-					DiaryID: diaryID,
-					UserID:  userID,
-				},
-			)
-
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, domain.ErrEntryNotFound
-		}
-
-		if err != nil {
-			return nil, fmt.Errorf(
-				"lock diary access: %w",
-				err,
-			)
-		}
-
-		switch string(access.Permission) {
-		case "READ":
-			canWrite = false
-
-		case "READ_WRITE":
-			canWrite = true
-
-		default:
-			return nil, domain.ErrEntryNotFound
-		}
+		return nil, err
 	}
 
-	// 3. Lock the entry.
-
-	row, err := queries.LockEntryForUpdate(
-		ctx,
-		diarydb.LockEntryForUpdateParams{
-			EntryID: entryID,
-			DiaryID: diaryID,
-		},
-	)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, domain.ErrEntryNotFound
-	}
-
-	if err != nil {
-		return nil, fmt.Errorf(
-			"lock diary entry: %w",
-			err,
-		)
-	}
-
-	// 4. Check entry visibility before write permission.
-
-	if row.IsPrivate && row.OwnerID != userID {
-		return nil, domain.ErrEntryNotFound
-	}
-
-	if !canWrite {
-		return nil, domain.ErrEntryUpdateForbidden
-	}
-
-	// Only the entry owner may change its privacy.
+	// 3. Only the entry owner may change its privacy.
 
 	if input.IsPrivate != nil &&
 		*input.IsPrivate != row.IsPrivate &&
@@ -132,13 +67,13 @@ func (r *EntryRepository) Update(
 		return nil, domain.ErrEntryUpdateForbidden
 	}
 
-	// 5. Verify the expected version.
+	// 4. Verify the expected version.
 
 	if row.Version != input.Version {
 		return nil, domain.ErrEntryVersionConflict
 	}
 
-	// 6. Start with existing database values.
+	// 5. Start with existing database values.
 
 	params := diarydb.UpdateDiaryEntryParams{
 		Title:           row.Title,
@@ -154,7 +89,7 @@ func (r *EntryRepository) Update(
 		ExpectedVersion: input.Version,
 	}
 
-	// 7. Replace only fields provided by the client.
+	// 6. Replace only fields provided by the client.
 
 	if input.Title != nil {
 		params.Title = *input.Title
@@ -200,7 +135,9 @@ func (r *EntryRepository) Update(
 	}
 
 	if input.KeyValues != nil {
-		encoded, err := json.Marshal(*input.KeyValues)
+		encoded, err := json.Marshal(
+			*input.KeyValues,
+		)
 
 		if err != nil {
 			return nil, fmt.Errorf(
@@ -212,7 +149,7 @@ func (r *EntryRepository) Update(
 		params.KeyValues = encoded
 	}
 
-	// 8. Execute the version-controlled update.
+	// 7. Execute the version-controlled update.
 
 	affected, err := queries.UpdateDiaryEntry(
 		ctx,
@@ -230,7 +167,7 @@ func (r *EntryRepository) Update(
 		return nil, domain.ErrEntryVersionConflict
 	}
 
-	// 9. Retrieve the updated database record.
+	// 8. Retrieve the updated database record.
 
 	updated, err := queries.LockEntryForUpdate(
 		ctx,
@@ -256,7 +193,7 @@ func (r *EntryRepository) Update(
 		)
 	}
 
-	// 10. Commit before returning success.
+	// 9. Commit before returning success.
 
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf(

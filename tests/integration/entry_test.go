@@ -418,7 +418,7 @@ func TestCreateEntryIntegration(t *testing.T) {
 				"reader_shareable",
 				diary.ID,
 				"entryreader",
-				404,
+				403,
 			},
 			{
 				"stranger_shareable",
