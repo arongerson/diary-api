@@ -169,3 +169,92 @@ Every protected backend operation must independently enforce authorization.
 Permission changes must not require the user to obtain a new access token.
 
 The frontend must handle HTTP 403, 404 and 409 responses even when an operation was previously displayed as available.
+
+
+---
+
+## Diary Discovery Authorization
+
+Diary discovery is an authorization-sensitive operation.
+
+The authenticated actor's identity determines which
+diaries may appear in discovery results.
+
+### Effective Permission Resolution
+
+Effective permissions are resolved in this order:
+
+1. Deleted diary: NONE
+2. Authenticated actor is the owner: OWNER
+3. Private diary: NONE
+4. Explicit READ_WRITE grant: READ_WRITE
+5. Explicit READ grant: READ
+6. Otherwise: NONE
+
+A discovery response must never include a diary with
+effective permission NONE.
+
+### Discovery Filter Invariants
+
+The following invariants must always hold:
+
+- Filtering cannot expand the accessible diary set.
+- Pagination cannot expand the accessible diary set.
+- Owned results contain only actor-owned diaries.
+- Shared results contain only non-owned accessible diaries.
+- Permission filters match effective permissions exactly.
+- Private diaries cannot be discovered by non-owners.
+- Deleted diaries cannot be discovered by any actor.
+- Revoked access grants cannot authorize discovery.
+- Dormant grants cannot authorize access to private diaries.
+
+### Authorization State Changes
+
+Diary permissions are not authoritative JWT claims.
+
+Every discovery request evaluates the current database
+authorization state.
+
+Permission changes become visible to subsequent discovery
+requests after the database transaction commits.
+
+An already executing request may observe the authorization
+state available to its database statement.
+
+### SQL Authorization
+
+The discovery query independently enforces authorization.
+
+Filtering and pagination are performed only after the
+authorization predicates have been applied.
+
+The SQL authorization predicate must remain consistent
+with the centralized diary authorization policy.
+
+The application must not retrieve unauthorized diaries
+and rely on client-side filtering to remove them.
+
+### Database Compatibility
+
+Discovery uses positional SQL parameters for compatibility
+with sqlc code generation.
+
+The permission comparison explicitly uses the schema's
+utf8mb4_0900_ai_ci collation to prevent connection-dependent
+collation conflicts.
+
+Generated SQL must not contain unresolved sqlc.arg()
+expressions.
+
+### Client Responsibilities
+
+The effectivePermission response property is informational.
+
+It allows clients to display appropriate user interface
+controls but does not grant authorization.
+
+All protected operations must independently enforce
+server-side authorization.
+
+See diary-discovery.md for the complete discovery API
+contract.

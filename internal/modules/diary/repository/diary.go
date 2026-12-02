@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 )
@@ -88,7 +89,12 @@ func (r *DiaryRepository) Create(
 		)
 	}
 
-	return toDomainDiary(row), nil
+	created := toDomainDiary(row)
+
+	created.EffectivePermission =
+		authorization.PermissionOwner
+
+	return created, nil
 }
 
 func toDomainDiary(row diarydb.Diary) *domain.Diary {

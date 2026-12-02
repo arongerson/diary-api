@@ -157,14 +157,16 @@ func (h *DiaryHandler) Create(
 func toDiaryResponse(
 	diary *domain.Diary,
 ) dto.DiaryResponse {
+
 	return dto.DiaryResponse{
-		ID:          diary.ID,
-		Name:        diary.Name,
-		Description: diary.Description,
-		OwnerID:     diary.OwnerID,
-		IsPrivate:   diary.IsPrivate,
-		CreatedAt:   diary.CreatedAt,
-		UpdatedAt:   diary.UpdatedAt,
+		ID:                  diary.ID,
+		Name:                diary.Name,
+		Description:         diary.Description,
+		OwnerID:             diary.OwnerID,
+		IsPrivate:           diary.IsPrivate,
+		EffectivePermission: string(diary.EffectivePermission),
+		CreatedAt:           diary.CreatedAt,
+		UpdatedAt:           diary.UpdatedAt,
 	}
 }
 

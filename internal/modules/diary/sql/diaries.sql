@@ -16,22 +16,29 @@ WHERE id = ?
   AND deleted_at IS NULL
 LIMIT 1;
 
-
 -- name: GetAccessibleDiaryByID :one
-SELECT d.*
+SELECT
+    d.*,
+    CAST(
+        CASE
+            WHEN d.owner_id = sqlc.arg(user_id)
+                THEN 'OWNER'
+            ELSE da.permission
+        END AS CHAR(10)
+    ) AS effective_permission
 FROM diaries d
+LEFT JOIN diary_access da
+    ON da.diary_id = d.id
+    AND da.user_id = sqlc.arg(user_id)
 WHERE d.id = sqlc.arg(diary_id)
   AND d.deleted_at IS NULL
   AND (
       d.owner_id = sqlc.arg(user_id)
       OR (
           d.is_private = FALSE
-          AND EXISTS (
-              SELECT 1
-              FROM diary_access da
-              WHERE da.diary_id = d.id
-                AND da.user_id = sqlc.arg(user_id)
-                AND da.permission IN ('READ', 'READ_WRITE')
+          AND da.permission IN (
+              'READ',
+              'READ_WRITE'
           )
       )
   )
@@ -39,19 +46,27 @@ LIMIT 1;
 
 
 -- name: ListAccessibleDiaries :many
-SELECT d.*
+SELECT
+    d.*,
+    CAST(
+        CASE
+            WHEN d.owner_id = sqlc.arg(user_id)
+                THEN 'OWNER'
+            ELSE da.permission
+        END AS CHAR(10)
+    ) AS effective_permission
 FROM diaries d
+LEFT JOIN diary_access da
+    ON da.diary_id = d.id
+    AND da.user_id = sqlc.arg(user_id)
 WHERE d.deleted_at IS NULL
   AND (
       d.owner_id = sqlc.arg(user_id)
       OR (
           d.is_private = FALSE
-          AND EXISTS (
-              SELECT 1
-              FROM diary_access da
-              WHERE da.diary_id = d.id
-                AND da.user_id = sqlc.arg(user_id)
-                AND da.permission IN ('READ', 'READ_WRITE')
+          AND da.permission IN (
+              'READ',
+              'READ_WRITE'
           )
       )
   )

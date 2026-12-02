@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -340,7 +341,7 @@ func TestReadAuthorizationConsistency(t *testing.T) {
 
 					// 8. Verify individual diary lookup.
 
-					_, err :=
+					diaryRow, err :=
 						queries.GetAccessibleDiaryByID(
 							t.Context(),
 							diarydb.GetAccessibleDiaryByIDParams{
@@ -355,6 +356,32 @@ func TestReadAuthorizationConsistency(t *testing.T) {
 						err,
 						wantDiaryAccess,
 					)
+
+					if err == nil && wantDiaryAccess {
+
+						expectedPermission :=
+							authorization.ResolvePermission(
+								actorID,
+								authContext.Diary,
+							)
+
+						actualPermission, err := effectivePermissionString(diaryRow.EffectivePermission)
+
+						if err != nil {
+
+							t.Fatal(err)
+
+						}
+
+						if actualPermission != string(expectedPermission) {
+
+							t.Errorf(
+								"expected permission %q, got %q",
+								expectedPermission,
+								diaryRow.EffectivePermission,
+							)
+						}
+					}
 
 					// 9. Verify diary listing.
 
@@ -376,8 +403,33 @@ func TestReadAuthorizationConsistency(t *testing.T) {
 
 					for _, row := range diaries {
 
-						if row.ID == diary.ID {
-							foundDiary = true
+						if row.ID != diary.ID {
+							continue
+						}
+
+						foundDiary = true
+
+						expectedPermission :=
+							authorization.ResolvePermission(
+								actorID,
+								authContext.Diary,
+							)
+
+						actualPermission, err := effectivePermissionString(row.EffectivePermission)
+
+						if err != nil {
+
+							t.Fatal(err)
+
+						}
+
+						if actualPermission != string(expectedPermission) {
+
+							t.Errorf(
+								"listed diary permission: expected %q, got %q",
+								expectedPermission,
+								row.EffectivePermission,
+							)
 						}
 					}
 
@@ -652,4 +704,28 @@ func assertPolicyQueryResult(
 			err,
 		)
 	}
+}
+
+func effectivePermissionString(value any) (string, error) {
+	switch v := value.(type) {
+	case string:
+		return v, nil
+
+	case []byte:
+		return string(v), nil
+
+	case sql.NullString:
+		if v.Valid {
+			return v.String, nil
+		}
+
+	case diarydb.DiaryAccessPermission:
+		return string(v), nil
+	}
+
+	return "", fmt.Errorf(
+		"unexpected effective permission: %v (type %T)",
+		value,
+		value,
+	)
 }

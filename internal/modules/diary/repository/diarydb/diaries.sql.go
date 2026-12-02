@@ -8,6 +8,7 @@ package diarydb
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 const createDiary = `-- name: CreateDiary :execlastid
@@ -41,20 +42,28 @@ func (q *Queries) CreateDiary(ctx context.Context, arg CreateDiaryParams) (int64
 }
 
 const getAccessibleDiaryByID = `-- name: GetAccessibleDiaryByID :one
-SELECT d.id, d.name, d.description, d.owner_id, d.is_private, d.created_at, d.updated_at, d.deleted_at
+SELECT
+    d.id, d.name, d.description, d.owner_id, d.is_private, d.created_at, d.updated_at, d.deleted_at,
+    CAST(
+        CASE
+            WHEN d.owner_id = ?
+                THEN 'OWNER'
+            ELSE da.permission
+        END AS CHAR(10)
+    ) AS effective_permission
 FROM diaries d
+LEFT JOIN diary_access da
+    ON da.diary_id = d.id
+    AND da.user_id = ?
 WHERE d.id = ?
   AND d.deleted_at IS NULL
   AND (
       d.owner_id = ?
       OR (
           d.is_private = FALSE
-          AND EXISTS (
-              SELECT 1
-              FROM diary_access da
-              WHERE da.diary_id = d.id
-                AND da.user_id = ?
-                AND da.permission IN ('READ', 'READ_WRITE')
+          AND da.permission IN (
+              'READ',
+              'READ_WRITE'
           )
       )
   )
@@ -62,13 +71,30 @@ LIMIT 1
 `
 
 type GetAccessibleDiaryByIDParams struct {
-	DiaryID int64
 	UserID  int64
+	DiaryID int64
 }
 
-func (q *Queries) GetAccessibleDiaryByID(ctx context.Context, arg GetAccessibleDiaryByIDParams) (Diary, error) {
-	row := q.db.QueryRowContext(ctx, getAccessibleDiaryByID, arg.DiaryID, arg.UserID, arg.UserID)
-	var i Diary
+type GetAccessibleDiaryByIDRow struct {
+	ID                  int64
+	Name                string
+	Description         sql.NullString
+	OwnerID             int64
+	IsPrivate           bool
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeletedAt           sql.NullTime
+	EffectivePermission interface{}
+}
+
+func (q *Queries) GetAccessibleDiaryByID(ctx context.Context, arg GetAccessibleDiaryByIDParams) (GetAccessibleDiaryByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getAccessibleDiaryByID,
+		arg.UserID,
+		arg.UserID,
+		arg.DiaryID,
+		arg.UserID,
+	)
+	var i GetAccessibleDiaryByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -78,6 +104,7 @@ func (q *Queries) GetAccessibleDiaryByID(ctx context.Context, arg GetAccessibleD
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EffectivePermission,
 	)
 	return i, err
 }
@@ -143,19 +170,27 @@ func (q *Queries) GetOwnedDiaryForUpdate(ctx context.Context, arg GetOwnedDiaryF
 }
 
 const listAccessibleDiaries = `-- name: ListAccessibleDiaries :many
-SELECT d.id, d.name, d.description, d.owner_id, d.is_private, d.created_at, d.updated_at, d.deleted_at
+SELECT
+    d.id, d.name, d.description, d.owner_id, d.is_private, d.created_at, d.updated_at, d.deleted_at,
+    CAST(
+        CASE
+            WHEN d.owner_id = ?
+                THEN 'OWNER'
+            ELSE da.permission
+        END AS CHAR(10)
+    ) AS effective_permission
 FROM diaries d
+LEFT JOIN diary_access da
+    ON da.diary_id = d.id
+    AND da.user_id = ?
 WHERE d.deleted_at IS NULL
   AND (
       d.owner_id = ?
       OR (
           d.is_private = FALSE
-          AND EXISTS (
-              SELECT 1
-              FROM diary_access da
-              WHERE da.diary_id = d.id
-                AND da.user_id = ?
-                AND da.permission IN ('READ', 'READ_WRITE')
+          AND da.permission IN (
+              'READ',
+              'READ_WRITE'
           )
       )
   )
@@ -169,8 +204,21 @@ type ListAccessibleDiariesParams struct {
 	Offset int32
 }
 
-func (q *Queries) ListAccessibleDiaries(ctx context.Context, arg ListAccessibleDiariesParams) ([]Diary, error) {
+type ListAccessibleDiariesRow struct {
+	ID                  int64
+	Name                string
+	Description         sql.NullString
+	OwnerID             int64
+	IsPrivate           bool
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeletedAt           sql.NullTime
+	EffectivePermission interface{}
+}
+
+func (q *Queries) ListAccessibleDiaries(ctx context.Context, arg ListAccessibleDiariesParams) ([]ListAccessibleDiariesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAccessibleDiaries,
+		arg.UserID,
 		arg.UserID,
 		arg.UserID,
 		arg.Limit,
@@ -180,9 +228,9 @@ func (q *Queries) ListAccessibleDiaries(ctx context.Context, arg ListAccessibleD
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Diary{}
+	items := []ListAccessibleDiariesRow{}
 	for rows.Next() {
-		var i Diary
+		var i ListAccessibleDiariesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -192,6 +240,7 @@ func (q *Queries) ListAccessibleDiaries(ctx context.Context, arg ListAccessibleD
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.EffectivePermission,
 		); err != nil {
 			return nil, err
 		}

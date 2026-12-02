@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 )
@@ -107,7 +108,12 @@ func (r *DiaryRepository) UpdateOwned(
 		)
 	}
 
-	return toDomainDiary(updated), nil
+	diary := toDomainDiary(updated)
+
+	diary.EffectivePermission =
+		authorization.PermissionOwner
+
+	return diary, nil
 }
 
 func (r *DiaryRepository) SoftDeleteOwned(

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"diary-api/internal/modules/diary/authorization"
 	"diary-api/internal/modules/diary/domain"
 	"diary-api/internal/modules/diary/repository/diarydb"
 )
@@ -15,6 +16,7 @@ func (r *DiaryRepository) FindAccessibleByID(
 	userID int64,
 	diaryID int64,
 ) (*domain.Diary, error) {
+
 	row, err := r.queries.GetAccessibleDiaryByID(
 		ctx,
 		diarydb.GetAccessibleDiaryByIDParams{
@@ -29,11 +31,35 @@ func (r *DiaryRepository) FindAccessibleByID(
 
 	if err != nil {
 		return nil, fmt.Errorf(
-			"retrieve accessible diary: %w", err,
+			"retrieve accessible diary: %w",
+			err,
 		)
 	}
 
-	return toDomainDiary(row), nil
+	permission, err := decodeEffectivePermission(
+		row.EffectivePermission,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	diary := toDomainDiary(
+		diarydb.Diary{
+			ID:          row.ID,
+			Name:        row.Name,
+			Description: row.Description,
+			OwnerID:     row.OwnerID,
+			IsPrivate:   row.IsPrivate,
+			CreatedAt:   row.CreatedAt,
+			UpdatedAt:   row.UpdatedAt,
+			DeletedAt:   row.DeletedAt,
+		},
+	)
+
+	diary.EffectivePermission = permission
+
+	return diary, nil
 }
 
 func (r *DiaryRepository) ListAccessible(
@@ -42,6 +68,7 @@ func (r *DiaryRepository) ListAccessible(
 	limit int32,
 	offset int32,
 ) ([]*domain.Diary, error) {
+
 	rows, err := r.queries.ListAccessibleDiaries(
 		ctx,
 		diarydb.ListAccessibleDiariesParams{
@@ -53,7 +80,8 @@ func (r *DiaryRepository) ListAccessible(
 
 	if err != nil {
 		return nil, fmt.Errorf(
-			"list accessible diaries: %w", err,
+			"list accessible diaries: %w",
+			err,
 		)
 	}
 
@@ -64,11 +92,79 @@ func (r *DiaryRepository) ListAccessible(
 	)
 
 	for _, row := range rows {
-		diaries = append(
-			diaries,
-			toDomainDiary(row),
+
+		permission, err := decodeEffectivePermission(
+			row.EffectivePermission,
 		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		diary := toDomainDiary(
+			diarydb.Diary{
+				ID:          row.ID,
+				Name:        row.Name,
+				Description: row.Description,
+				OwnerID:     row.OwnerID,
+				IsPrivate:   row.IsPrivate,
+				CreatedAt:   row.CreatedAt,
+				UpdatedAt:   row.UpdatedAt,
+				DeletedAt:   row.DeletedAt,
+			},
+		)
+
+		diary.EffectivePermission = permission
+
+		diaries = append(diaries, diary)
 	}
 
 	return diaries, nil
+}
+
+func decodeEffectivePermission(
+	value any,
+) (authorization.Permission, error) {
+
+	var permission authorization.Permission
+
+	switch v := value.(type) {
+
+	case string:
+		permission = authorization.Permission(v)
+
+	case []byte:
+		permission = authorization.Permission(
+			string(v),
+		)
+
+	case sql.NullString:
+
+		if v.Valid {
+			permission = authorization.Permission(
+				v.String,
+			)
+		}
+
+	case diarydb.DiaryAccessPermission:
+		permission = authorization.Permission(v)
+
+	default:
+		return authorization.PermissionNone,
+			fmt.Errorf(
+				"unexpected effective permission type: %T",
+				value,
+			)
+	}
+
+	if !permission.CanRead() {
+
+		return authorization.PermissionNone,
+			fmt.Errorf(
+				"invalid effective diary permission: %q",
+				permission,
+			)
+	}
+
+	return permission, nil
 }
