@@ -24,6 +24,7 @@ type Module struct {
 	accessReadHandler     *handler.AccessReadHandler
 	accessUpdateHandler   *handler.AccessUpdateHandler
 	accessRevokeHandler   *handler.AccessRevokeHandler
+	entrySearchHandler    *handler.EntrySearchHandler
 	authenticate          func(http.Handler) http.Handler
 }
 
@@ -55,6 +56,10 @@ func NewModule(
 	accessUpdateService := service.NewAccessUpdateService(accessRepository)
 	accessRevokeService := service.NewAccessRevokeService(accessRepository)
 
+	entrySearchRepository := repository.NewEntrySearchRepository(db)
+	entrySearchService := service.NewEntrySearchService(entrySearchRepository)
+	entrySearchHandler := handler.NewEntrySearchHandler(entrySearchService)
+
 	return &Module{
 		diaryHandler:          handler.NewDiaryHandler(diaryService),
 		diaryReadHandler:      handler.NewDiaryReadHandler(diaryReadService),
@@ -68,11 +73,13 @@ func NewModule(
 		accessReadHandler:     handler.NewAccessReadHandler(accessReadService),
 		accessUpdateHandler:   handler.NewAccessUpdateHandler(accessUpdateService),
 		accessRevokeHandler:   handler.NewAccessRevokeHandler(accessRevokeService),
+		entrySearchHandler:    entrySearchHandler,
 		authenticate:          authenticate,
 	}
 }
 
 func (m *Module) RegisterRoutes(router chi.Router) {
+	router.With(m.authenticate).Get("/entries/search", m.entrySearchHandler.Search)
 	router.Route("/diaries", func(r chi.Router) {
 
 		r.Use(m.authenticate)

@@ -98,3 +98,189 @@ specification before production deployment.
 
 Validate the specification against implemented routes,
 request schemas, response schemas and error contracts.
+
+
+## TD-007: Search Typo Tolerance
+
+Priority: Medium
+Status: Open
+Target: Post-search enhancement
+
+MySQL FULLTEXT does not provide fuzzy matching or
+automatic spelling correction.
+
+For example, searching for Florda will not match Florida.
+
+Evaluate:
+
+- Authorization-aware spelling suggestions
+- Levenshtein distance over a bounded vocabulary
+- Meilisearch
+- Typesense
+- Elasticsearch
+
+Do not load all diary entries into application memory
+to perform fuzzy matching.
+
+Any spelling suggestions must respect authorization
+and must not expose vocabulary from inaccessible
+diary entries.
+
+## TD-008: Advanced Search Capabilities
+
+Priority: Low
+Status: Open
+Target: Future enhancement
+
+Evaluate:
+
+- Geographic radius search
+- Semantic search
+- Multiple metadata predicates
+- Search highlighting
+- Attachment content indexing
+- Language-specific tokenization
+
+Additional search infrastructure must preserve the
+existing authorization and privacy guarantees.
+
+## TD-009: Search Relevance Isolation
+
+Priority: Medium
+Status: Open
+Target: Production hardening
+
+MySQL FULLTEXT relevance statistics may include entries
+outside the authenticated actor's accessible collection.
+
+Do not expose raw relevance scores.
+
+Evaluate residual information leakage through ranking
+and whether stronger search isolation is necessary.
+
+
+## TD-010 — Native Search SQL Maintenance
+
+Status: Accepted trade-off
+
+Hybrid search uses embedded native SQL because
+the current sqlc MySQL parser does not support
+the required query syntax.
+
+Unlike generated queries, parameter binding
+and result scanning must be maintained manually.
+
+Risks:
+
+- Incorrect parameter order.
+- Incorrect result column order.
+- SQL and Go type mismatches.
+- Schema changes affecting result mapping.
+
+Mitigation:
+
+- Embedded SQL structural tests.
+- Repository mapping unit tests.
+- MySQL repository integration tests.
+- Authorization regression tests.
+
+Reevaluate sqlc compatibility when upgrading
+the code generation tool.
+
+Do not replace the native query unless the
+replacement preserves search functionality,
+authorization and performance.
+
+
+## Consolidate Native Search Queries
+
+Status: Open
+
+The original search.sql and the new
+search_filtered.sql temporarily duplicate
+hybrid text-search relevance calculations,
+authorization conditions and substring matching.
+
+This duplication allows the general-purpose
+search repository to be introduced without
+breaking the existing SearchText interface.
+
+After the filtered repository passes all
+functional, authorization, ranking, pagination,
+mapping and error-handling regression tests,
+consolidate both operations around a single
+native SQL implementation.
+
+The consolidation must preserve the existing
+SearchText behavior and repository contract.
+
+## TD-011 — Further integration test parallelization
+
+Status: Deferred
+Priority: Low
+
+Completed:
+- Shared MySQL container per integration test process.
+- Independent database per test.
+- Automatic migration discovery and execution.
+- Concurrent database provisioning and cleanup verification.
+- Full regression and race detection verification.
+
+Remaining:
+- Enable parallel execution for independent application tests.
+- Benchmark different concurrency limits.
+- Optimize Makefile testing targets.
+- Measure final integration suite performance.
+
+Reason for deferral:
+Current integration test execution time is acceptable.
+Application feature development takes priority.
+
+Revisit when integration test execution time becomes
+a significant development bottleneck.
+
+## TD-012 — Search Performance Optimization
+
+Priority: Low
+Status: Deferred
+
+The current hybrid search uses FULLTEXT ranking and
+substring matching.
+
+Substring matching may require scanning a large number
+of accessible entries.
+
+Revisit when realistic production workloads demonstrate
+unacceptable search latency.
+
+Potential improvements:
+
+- Query execution plan analysis.
+- Search-specific indexing.
+- Alternative text indexing strategies.
+
+## TD-013 — Metadata Search Indexing
+
+Priority: Low
+Status: Deferred
+
+Metadata filtering currently uses MySQL JSON functions.
+
+Frequently searched metadata keys may benefit from
+generated columns or functional indexes.
+
+Introduce indexes only when actual usage patterns
+justify them.
+
+## TD-014 — Consolidate Search Repository Methods
+
+Priority: Low
+Status: Deferred
+
+The original SearchText method and the general Search
+method coexist.
+
+The REST API uses the general Search method.
+
+Consolidate the implementations when convenient,
+preserving existing search behavior and test coverage.

@@ -3,95 +3,93 @@ package testutil
 import (
 	"context"
 	"database/sql"
-	"path/filepath"
 	"testing"
 	"time"
-
-	_ "github.com/go-sql-driver/mysql"
-
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/mysql"
 )
 
+const testDatabaseSetupTimeout = 2 * time.Minute
+
+// NewMySQL provisions a fresh, isolated MySQL
+// database for the calling test.
+//
+// All tests within the same test process share
+// one MySQL server, but each call receives:
+//
+//   - A unique database
+//   - The complete application schema
+//   - An independent connection pool
+//
+// The database and connection pool are automatically
+// cleaned up when the calling test finishes.
 func NewMySQL(t *testing.T) *sql.DB {
 	t.Helper()
 
+	server, err := getSharedMySQLServer()
+
+	if err != nil {
+		t.Fatalf(
+			"get shared MySQL server: %v",
+			err,
+		)
+	}
+
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
-		3*time.Minute,
+		testDatabaseSetupTimeout,
 	)
 	defer cancel()
 
-	migrationDir, err := filepath.Abs("../../migrations")
-	if err != nil {
-		t.Fatalf("resolve migration directory: %v", err)
-	}
-
-	container, err := mysql.Run(
+	name, db, err := server.NewIsolatedDatabase(
 		ctx,
-		"mysql:8.4",
-
-		mysql.WithDatabase("diary_test"),
-		mysql.WithUsername("testuser"),
-		mysql.WithPassword("testpassword"),
-
-		mysql.WithScripts(
-			filepath.Join(
-				migrationDir,
-				"000001_create_identity_tables.up.sql",
-			),
-			filepath.Join(
-				migrationDir,
-				"000002_create_diary_tables.up.sql",
-			),
-			filepath.Join(
-				migrationDir,
-				"000003_create_attachment_tables.up.sql",
-			),
-			filepath.Join(
-				migrationDir,
-				"000004_create_session_families.up.sql",
-			),
-		),
-	)
-
-	if container != nil {
-		t.Cleanup(func() {
-			if err := testcontainers.TerminateContainer(
-				container,
-			); err != nil {
-				t.Errorf("terminate container: %v", err)
-			}
-		})
-	}
-
-	if err != nil {
-		t.Fatalf("start MySQL container: %v", err)
-	}
-
-	dsn, err := container.ConnectionString(
-		ctx,
-		"parseTime=true",
-		"loc=UTC",
 	)
 
 	if err != nil {
-		t.Fatalf("get MySQL connection string: %v", err)
+		t.Fatalf(
+			"provision isolated MySQL database: %v",
+			err,
+		)
 	}
 
-	db, err := sql.Open("mysql", dsn)
-	if err != nil {
-		t.Fatalf("open database: %v", err)
-	}
-
+	// Register cleanup before applying migrations.
+	// This guarantees cleanup even when a migration
+	// fails and t.Fatalf terminates the test.
 	t.Cleanup(func() {
 		if err := db.Close(); err != nil {
-			t.Errorf("close database: %v", err)
+			t.Errorf(
+				"close isolated MySQL database %s: %v",
+				name,
+				err,
+			)
+		}
+
+		cleanupCtx, cancelCleanup :=
+			context.WithTimeout(
+				context.Background(),
+				testDatabaseCleanupTimeout,
+			)
+		defer cancelCleanup()
+
+		if err := server.DropDatabase(
+			cleanupCtx,
+			name,
+		); err != nil {
+			t.Errorf(
+				"drop isolated MySQL database %s: %v",
+				name,
+				err,
+			)
 		}
 	})
 
-	if err := db.PingContext(ctx); err != nil {
-		t.Fatalf("ping database: %v", err)
+	if err := server.ApplyProjectMigrations(
+		ctx,
+		name,
+	); err != nil {
+		t.Fatalf(
+			"apply migrations to database %s: %v",
+			name,
+			err,
+		)
 	}
 
 	return db

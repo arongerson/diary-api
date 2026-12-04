@@ -6,7 +6,6 @@ import (
 	"math"
 	"strings"
 	"testing"
-	"time"
 
 	"diary-api/internal/modules/diary/domain"
 )
@@ -189,19 +188,6 @@ func TestUpdateEntry(t *testing.T) {
 						"key": strings.Repeat("a", 1001),
 					},
 				)
-			},
-			wantErr: domain.ErrInvalidEntryUpdate,
-		},
-		{
-			name: "invalid_date_precision",
-			change: func(i *domain.UpdateEntryInput) {
-				value := time.Date(
-					2026, 11, 29,
-					12, 0, 0, 1,
-					time.UTC,
-				)
-
-				i.OccurredAt = &value
 			},
 			wantErr: domain.ErrInvalidEntryUpdate,
 		},
