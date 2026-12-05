@@ -57,8 +57,9 @@ func (ns NullDiaryAccessPermission) Value() (driver.Value, error) {
 type EntryAttachmentsMediaType string
 
 const (
-	EntryAttachmentsMediaTypePHOTO EntryAttachmentsMediaType = "PHOTO"
-	EntryAttachmentsMediaTypeVIDEO EntryAttachmentsMediaType = "VIDEO"
+	EntryAttachmentsMediaTypePHOTO    EntryAttachmentsMediaType = "PHOTO"
+	EntryAttachmentsMediaTypeVIDEO    EntryAttachmentsMediaType = "VIDEO"
+	EntryAttachmentsMediaTypeDOCUMENT EntryAttachmentsMediaType = "DOCUMENT"
 )
 
 func (e *EntryAttachmentsMediaType) Scan(src interface{}) error {
@@ -202,7 +203,6 @@ type DiaryEntry struct {
 type EntryAttachment struct {
 	ID               int64
 	EntryID          int64
-	MediaType        EntryAttachmentsMediaType
 	StorageKey       string
 	OriginalFilename string
 	ContentType      string
@@ -211,6 +211,7 @@ type EntryAttachment struct {
 	UploadedBy       int64
 	CreatedAt        time.Time
 	DeletedAt        sql.NullTime
+	MediaType        EntryAttachmentsMediaType
 }
 
 type RecoveryCode struct {

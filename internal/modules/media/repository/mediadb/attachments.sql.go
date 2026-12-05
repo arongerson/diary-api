@@ -52,8 +52,99 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 	return result.LastInsertId()
 }
 
+const getAttachmentByID = `-- name: GetAttachmentByID :one
+SELECT id, entry_id, storage_key, original_filename, content_type, size_bytes, sort_order, uploaded_by, created_at, deleted_at, media_type
+FROM entry_attachments
+WHERE id = ?
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) GetAttachmentByID(ctx context.Context, id int64) (EntryAttachment, error) {
+	row := q.db.QueryRowContext(ctx, getAttachmentByID, id)
+	var i EntryAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.EntryID,
+		&i.StorageKey,
+		&i.OriginalFilename,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.SortOrder,
+		&i.UploadedBy,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.MediaType,
+	)
+	return i, err
+}
+
+const getEntryAttachmentByID = `-- name: GetEntryAttachmentByID :one
+SELECT id, entry_id, storage_key, original_filename, content_type, size_bytes, sort_order, uploaded_by, created_at, deleted_at, media_type
+FROM entry_attachments
+WHERE entry_id = ?
+  AND id = ?
+  AND deleted_at IS NULL
+`
+
+type GetEntryAttachmentByIDParams struct {
+	EntryID int64
+	ID      int64
+}
+
+func (q *Queries) GetEntryAttachmentByID(ctx context.Context, arg GetEntryAttachmentByIDParams) (EntryAttachment, error) {
+	row := q.db.QueryRowContext(ctx, getEntryAttachmentByID, arg.EntryID, arg.ID)
+	var i EntryAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.EntryID,
+		&i.StorageKey,
+		&i.OriginalFilename,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.SortOrder,
+		&i.UploadedBy,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.MediaType,
+	)
+	return i, err
+}
+
+const getEntryAttachmentForUpdate = `-- name: GetEntryAttachmentForUpdate :one
+SELECT id, entry_id, storage_key, original_filename, content_type, size_bytes, sort_order, uploaded_by, created_at, deleted_at, media_type
+FROM entry_attachments
+WHERE entry_id = ?
+  AND id = ?
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type GetEntryAttachmentForUpdateParams struct {
+	EntryID int64
+	ID      int64
+}
+
+func (q *Queries) GetEntryAttachmentForUpdate(ctx context.Context, arg GetEntryAttachmentForUpdateParams) (EntryAttachment, error) {
+	row := q.db.QueryRowContext(ctx, getEntryAttachmentForUpdate, arg.EntryID, arg.ID)
+	var i EntryAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.EntryID,
+		&i.StorageKey,
+		&i.OriginalFilename,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.SortOrder,
+		&i.UploadedBy,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.MediaType,
+	)
+	return i, err
+}
+
 const listAttachmentsByEntryID = `-- name: ListAttachmentsByEntryID :many
-SELECT id, entry_id, media_type, storage_key, original_filename, content_type, size_bytes, sort_order, uploaded_by, created_at, deleted_at
+SELECT id, entry_id, storage_key, original_filename, content_type, size_bytes, sort_order, uploaded_by, created_at, deleted_at, media_type
 FROM entry_attachments
 WHERE entry_id = ?
   AND deleted_at IS NULL
@@ -72,7 +163,6 @@ func (q *Queries) ListAttachmentsByEntryID(ctx context.Context, entryID int64) (
 		if err := rows.Scan(
 			&i.ID,
 			&i.EntryID,
-			&i.MediaType,
 			&i.StorageKey,
 			&i.OriginalFilename,
 			&i.ContentType,
@@ -81,6 +171,7 @@ func (q *Queries) ListAttachmentsByEntryID(ctx context.Context, entryID int64) (
 			&i.UploadedBy,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.MediaType,
 		); err != nil {
 			return nil, err
 		}
@@ -93,4 +184,68 @@ func (q *Queries) ListAttachmentsByEntryID(ctx context.Context, entryID int64) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const listEntryAttachments = `-- name: ListEntryAttachments :many
+SELECT id, entry_id, storage_key, original_filename, content_type, size_bytes, sort_order, uploaded_by, created_at, deleted_at, media_type
+FROM entry_attachments
+WHERE entry_id = ?
+  AND deleted_at IS NULL
+ORDER BY sort_order ASC, id ASC
+`
+
+func (q *Queries) ListEntryAttachments(ctx context.Context, entryID int64) ([]EntryAttachment, error) {
+	rows, err := q.db.QueryContext(ctx, listEntryAttachments, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EntryAttachment{}
+	for rows.Next() {
+		var i EntryAttachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryID,
+			&i.StorageKey,
+			&i.OriginalFilename,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.SortOrder,
+			&i.UploadedBy,
+			&i.CreatedAt,
+			&i.DeletedAt,
+			&i.MediaType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const softDeleteAttachment = `-- name: SoftDeleteAttachment :execrows
+UPDATE entry_attachments
+SET deleted_at = CURRENT_TIMESTAMP(6)
+WHERE entry_id = ?
+  AND id = ?
+  AND deleted_at IS NULL
+`
+
+type SoftDeleteAttachmentParams struct {
+	EntryID int64
+	ID      int64
+}
+
+func (q *Queries) SoftDeleteAttachment(ctx context.Context, arg SoftDeleteAttachmentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, softDeleteAttachment, arg.EntryID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

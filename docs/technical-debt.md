@@ -284,3 +284,26 @@ The REST API uses the general Search method.
 
 Consolidate the implementations when convenient,
 preserving existing search behavior and test coverage.
+
+## TD-015 — Attachment Storage Reconciliation
+
+Priority: Medium
+Status: Deferred to Phase 8
+
+Database and filesystem operations cannot participate
+in a single atomic transaction.
+
+Orphan files may remain following:
+
+- Failed physical attachment deletion.
+- Uncertain database commit outcomes.
+- Application crashes during uploads.
+- Soft deletion of parent diary entries.
+- Soft deletion of parent diaries.
+
+Implement a safe reconciliation and cleanup mechanism
+before production deployment.
+
+Cleanup must never remove files referenced by active
+and accessible attachment records or interfere with
+in-progress uploads.

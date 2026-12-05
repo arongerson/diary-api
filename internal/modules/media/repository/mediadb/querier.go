@@ -10,7 +10,12 @@ import (
 
 type Querier interface {
 	CreateAttachment(ctx context.Context, arg CreateAttachmentParams) (int64, error)
+	GetAttachmentByID(ctx context.Context, id int64) (EntryAttachment, error)
+	GetEntryAttachmentByID(ctx context.Context, arg GetEntryAttachmentByIDParams) (EntryAttachment, error)
+	GetEntryAttachmentForUpdate(ctx context.Context, arg GetEntryAttachmentForUpdateParams) (EntryAttachment, error)
 	ListAttachmentsByEntryID(ctx context.Context, entryID int64) ([]EntryAttachment, error)
+	ListEntryAttachments(ctx context.Context, entryID int64) ([]EntryAttachment, error)
+	SoftDeleteAttachment(ctx context.Context, arg SoftDeleteAttachmentParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

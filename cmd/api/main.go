@@ -16,12 +16,16 @@ import (
 	"diary-api/internal/platform/database"
 	"diary-api/internal/platform/httpserver"
 	"diary-api/internal/platform/security"
+	"diary-api/internal/platform/storage"
 
 	"diary-api/internal/modules/diary"
 	"diary-api/internal/modules/identity"
+	"diary-api/internal/modules/media"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	mediadomain "diary-api/internal/modules/media/domain"
 )
 
 func main() {
@@ -82,6 +86,33 @@ func run() error {
 		identityModule.AuthenticationMiddleware(),
 	)
 
+	mediaConfig, err := config.LoadMediaConfig()
+
+	if err != nil {
+		return err
+	}
+
+	mediaStorage, err := storage.NewLocalStorage(
+		mediaConfig.StorageRoot,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	mediaLimits := mediadomain.AttachmentLimits{
+		MaxPhotoSize:    mediaConfig.MaxPhotoSize,
+		MaxVideoSize:    mediaConfig.MaxVideoSize,
+		MaxDocumentSize: mediaConfig.MaxDocumentSize,
+	}
+
+	mediaModule := media.NewModule(
+		db,
+		mediaStorage,
+		mediaLimits,
+		identityModule.AuthenticationMiddleware(),
+	)
+
 	if err != nil {
 		return fmt.Errorf("initialize identity module: %w", err)
 	}
@@ -96,6 +127,7 @@ func run() error {
 
 		identityModule.RegisterRoutes(r)
 		diaryModule.RegisterRoutes(r)
+		mediaModule.RegisterRoutes(r)
 	})
 
 	server := &http.Server{

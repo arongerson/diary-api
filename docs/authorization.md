@@ -20,3 +20,29 @@ A collaborator with a valid access token loses search
 access immediately after their diary grant is revoked.
 
 Inaccessible diary filters return empty results.
+
+## Attachment Authorization
+
+Attachments inherit parent diary and entry visibility.
+
+Listing and retrieving attachments require ViewEntry
+authorization.
+
+Uploading attachments requires UpdateEntry authorization.
+
+Deleting attachments requires UpdateEntry authorization
+and one of the following:
+
+- The actor owns the parent diary.
+- The actor uploaded the attachment.
+
+READ-only collaborators cannot upload or delete
+attachments.
+
+Private entry restrictions apply to every attachment
+operation, including operations performed by diary owners.
+
+Attachment IDs must belong to the specified parent entry.
+
+Permission changes and parent soft deletion are enforced
+on subsequent attachment requests.
