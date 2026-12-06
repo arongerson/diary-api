@@ -307,3 +307,124 @@ before production deployment.
 Cleanup must never remove files referenced by active
 and accessible attachment records or interfere with
 in-progress uploads.
+
+## TD-016 — Account Security Hardening
+
+Priority: High
+Status: Deferred to Phase 8
+
+Implement rate limiting for password-confirmation
+operations, including email changes and account deletion.
+
+Coordinate account deletion with concurrent diary
+and attachment mutations.
+
+Implement permanent account-data purging and
+attachment storage reconciliation according to
+the application's data retention policy.
+
+Review notification and session-revocation policies
+for security-sensitive profile changes.
+
+## TD-017 — Password Reset and Email Delivery Hardening
+
+Priority: High
+Status: Deferred to Phase 8
+
+Implement request-level rate limiting for login,
+password confirmation, password reset issuance and
+password reset verification.
+
+Bound concurrent Argon2id password hashing operations
+to prevent CPU and memory exhaustion.
+
+Replace development SMTP delivery with a production
+email provider supporting authenticated, encrypted
+transport.
+
+Introduce reliable asynchronous email delivery with
+retry handling and minimize account enumeration
+through response timing and error differences.
+
+Implement verification-code retention and cleanup
+without undermining issuance rate limits.
+
+Review concurrent session creation and password
+changes to prevent stale credentials from creating
+new valid sessions.
+
+Send security notifications following successful
+password changes and resets.
+
+## TD-018 — Verification Code Infrastructure Consolidation
+
+Priority: Low
+Status: Deferred
+
+Password reset and email verification share similar
+code issuance, expiration, rate limiting and
+consumption logic.
+
+Consider consolidating common repository operations
+when additional verification purposes are introduced.
+
+Rename validResetCode to validVerificationCode.
+
+Review email delivery failure recovery and account-wide
+verification rate limiting as part of TD-017.
+
+## TD-019: TOTP security hardening
+
+Priority: High
+Target: Phase 8
+
+- Introduce account-wide TOTP rate limiting across
+  login, enrollment and sensitive operations.
+- Revalidate authenticated session families inside
+  sensitive account mutation transactions.
+- Add security notifications for TOTP activation,
+  disabling and sensitive account changes.
+- Establish TOTP encryption key rotation procedures.
+- Clean up expired login challenges and abandoned
+  enrollments.
+
+  ## TD-020: Recovery code hardening
+
+Priority: High
+Target: Phase 8
+
+- Evaluate increasing recovery code entropy
+  or using keyed hashes for additional
+  database-compromise protection.
+- Notify users when a recovery code is used.
+- Notify users when recovery codes are regenerated.
+- Include recovery code verification in the
+  account-wide second-factor rate limiter.
+- Revalidate authenticated sessions inside
+  recovery code regeneration and disabling
+  transactions.
+- Define a secure recovery process for users
+  who lose their authenticator and exhaust
+  their recovery codes.
+
+  ## TD-021: Advanced identity security test coverage
+
+Priority: Medium
+Target: Phase 8
+
+Phase 7.6 covers essential identity business
+workflows through HTTP integration tests.
+
+Additional coverage to consider:
+
+- Concurrent recovery code consumption.
+- Concurrent password reset requests.
+- Session revocation during sensitive operations.
+- Verification code expiration and rate limits.
+- Transaction rollback during security operations.
+- Email delivery failure scenarios.
+- Password reset with TOTP enabled.
+- Injectable clock for deterministic security tests.
+
+Avoid unnecessary duplication of existing
+unit tests and integration tests.

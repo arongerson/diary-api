@@ -10,19 +10,29 @@ import (
 	"diary-api/internal/modules/identity/repository"
 	"diary-api/internal/modules/identity/service"
 	"diary-api/internal/platform/middleware"
+	"diary-api/internal/platform/notification"
 	"diary-api/internal/platform/security"
 
 	"github.com/go-chi/chi/v5"
 )
 
 type Module struct {
-	authHandler      *handler.AuthHandler
-	loginHandler     *handler.LoginHandler
-	userHandler      *handler.UserHandler
-	tokenManager     *security.TokenManager
-	refreshHandler   *handler.RefreshHandler
-	sessionHandler   *handler.SessionHandler
-	sessionValidator middleware.SessionValidator
+	authHandler              *handler.AuthHandler
+	loginHandler             *handler.LoginHandler
+	userHandler              *handler.UserHandler
+	tokenManager             *security.TokenManager
+	refreshHandler           *handler.RefreshHandler
+	sessionHandler           *handler.SessionHandler
+	accountHandler           *handler.AccountHandler
+	passwordHandler          *handler.PasswordHandler
+	emailVerificationHandler *handler.EmailVerificationHandler
+	totpHandler              *handler.TOTPHandler
+	loginService             *service.LoginService
+	loginChallengeHandler    *handler.LoginChallengeHandler
+	refreshTokenTTL          time.Duration
+	userRepository           *repository.UserRepository
+	db                       *sql.DB
+	sessionValidator         middleware.SessionValidator
 }
 
 func NewModule(
@@ -85,7 +95,13 @@ func NewModule(
 		userRepository,
 	)
 
+	accountService := service.NewAccountService(
+		userRepository,
+		passwordHasher,
+	)
+
 	return &Module{
+		db: db,
 		authHandler: handler.NewAuthHandler(
 			authService,
 		),
@@ -95,13 +111,19 @@ func NewModule(
 		userHandler: handler.NewUserHandler(
 			userService,
 		),
+		accountHandler: handler.NewAccountHandler(
+			accountService,
+		),
 		refreshHandler: handler.NewRefreshHandler(
 			refreshService,
 		),
 		sessionHandler: handler.NewSessionHandler(
 			sessionManagementService,
 		),
+		loginService:     loginService,
+		refreshTokenTTL:  refreshTokenTTL,
 		sessionValidator: sessionRepository,
+		userRepository:   userRepository,
 		tokenManager:     tokenManager,
 	}, nil
 }
@@ -125,6 +147,14 @@ func (m *Module) RegisterRoutes(
 			m.loginHandler.Login,
 		)
 
+		if m.loginChallengeHandler != nil {
+
+			r.Post(
+				"/login/2fa",
+				m.loginChallengeHandler.Verify,
+			)
+		}
+
 		r.Post(
 			"/refresh",
 			m.refreshHandler.Refresh,
@@ -139,14 +169,79 @@ func (m *Module) RegisterRoutes(
 			"/logout-all",
 			m.sessionHandler.LogoutAll,
 		)
+
+		if m.passwordHandler != nil {
+
+			r.Post(
+				"/forgot-password",
+				m.passwordHandler.ForgotPassword,
+			)
+
+			r.Post(
+				"/reset-password",
+				m.passwordHandler.ResetPassword,
+			)
+		}
+
+		if m.emailVerificationHandler != nil {
+
+			r.With(authenticate).Post(
+				"/request-email-verification",
+				m.emailVerificationHandler.RequestVerification,
+			)
+
+			r.With(authenticate).Post(
+				"/verify-email",
+				m.emailVerificationHandler.VerifyEmail,
+			)
+		}
 	})
 
 	router.Route("/users", func(r chi.Router) {
 		r.Use(authenticate)
 
+		if m.totpHandler != nil &&
+			m.loginChallengeHandler != nil {
+
+			r.Post(
+				"/me/2fa/setup",
+				m.totpHandler.Setup,
+			)
+
+			r.Post(
+				"/me/2fa/enable",
+				m.totpHandler.Enable,
+			)
+
+			r.Post(
+				"/me/2fa/disable",
+				m.totpHandler.Disable,
+			)
+
+			r.Get(
+				"/me/2fa/recovery-codes",
+				m.totpHandler.CountRecoveryCodes,
+			)
+
+			r.Post(
+				"/me/2fa/recovery-codes/regenerate",
+				m.totpHandler.RegenerateRecoveryCodes,
+			)
+		}
+
 		r.Get(
 			"/me",
 			m.userHandler.GetProfile,
+		)
+
+		r.Patch(
+			"/me",
+			m.accountHandler.UpdateProfile,
+		)
+
+		r.Delete(
+			"/me",
+			m.accountHandler.DeleteAccount,
 		)
 
 		r.Get(
@@ -158,6 +253,14 @@ func (m *Module) RegisterRoutes(
 			"/me/sessions/{id}",
 			m.sessionHandler.RevokeSession,
 		)
+
+		if m.passwordHandler != nil {
+
+			r.Put(
+				"/me/password",
+				m.passwordHandler.ChangePassword,
+			)
+		}
 	})
 }
 
@@ -166,4 +269,113 @@ func (m *Module) AuthenticationMiddleware() func(http.Handler) http.Handler {
 		m.tokenManager,
 		m.sessionValidator,
 	)
+}
+
+func (m *Module) ConfigurePasswordManagement(
+	codes *security.VerificationCodeManager,
+	emailSender notification.EmailSender,
+) error {
+
+	if m.db == nil {
+		return fmt.Errorf(
+			"password management requires a database connection",
+		)
+	}
+
+	if codes == nil || emailSender == nil {
+		return fmt.Errorf(
+			"password management dependencies are required",
+		)
+	}
+
+	userRepository := m.userRepository
+
+	passwordService := service.NewPasswordService(
+		userRepository,
+		security.NewPasswordHasher(),
+		codes,
+		emailSender,
+	)
+
+	m.passwordHandler = handler.NewPasswordHandler(
+		passwordService,
+	)
+
+	emailVerificationService :=
+		service.NewEmailVerificationService(
+			userRepository,
+			codes,
+			emailSender,
+		)
+
+	m.emailVerificationHandler =
+		handler.NewEmailVerificationHandler(
+			emailVerificationService,
+		)
+
+	return nil
+}
+
+func (m *Module) ConfigureTOTP(
+	cipher *security.SecretCipher,
+	totp *security.TOTPManager,
+) error {
+
+	if m.db == nil || m.loginService == nil {
+		return fmt.Errorf(
+			"identity module is not initialized",
+		)
+	}
+
+	if cipher == nil || totp == nil {
+		return fmt.Errorf(
+			"TOTP dependencies are required",
+		)
+	}
+
+	userRepository := m.userRepository
+
+	userRepository.ConfigureSensitiveOperations(
+		repository.NewSensitiveOperationGuard(
+			cipher,
+			totp,
+		),
+	)
+
+	totpRepository := repository.NewTOTPRepository(
+		m.db,
+		cipher,
+		totp,
+	)
+
+	totpService := service.NewTOTPService(
+		userRepository,
+		totpRepository,
+		security.NewPasswordHasher(),
+		cipher,
+		totp,
+	)
+
+	challengeService :=
+		service.NewLoginChallengeService(
+			totpRepository,
+			security.NewRefreshTokenManager(),
+			m.tokenManager,
+			m.refreshTokenTTL,
+		)
+
+	m.loginService.ConfigureChallenges(
+		challengeService,
+	)
+
+	m.totpHandler = handler.NewTOTPHandler(
+		totpService,
+	)
+
+	m.loginChallengeHandler =
+		handler.NewLoginChallengeHandler(
+			challengeService,
+		)
+
+	return nil
 }

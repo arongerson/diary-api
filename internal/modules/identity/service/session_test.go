@@ -115,6 +115,10 @@ func TestCreateSession(t *testing.T) {
 						t.Error("incorrect session user")
 					}
 
+					if session.ExpectedPasswordHash != "verified-password-hash" {
+						t.Error("incorrect expected password hash")
+					}
+
 					if !bytes.Equal(
 						session.RefreshTokenHash,
 						expectedHash,
@@ -155,7 +159,8 @@ func TestCreateSession(t *testing.T) {
 			result, err := svc.CreateSession(
 				t.Context(),
 				SessionInput{
-					UserID: tt.userID,
+					UserID:               tt.userID,
+					ExpectedPasswordHash: "verified-password-hash",
 				},
 			)
 

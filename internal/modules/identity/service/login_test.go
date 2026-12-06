@@ -299,6 +299,10 @@ func TestLogin(t *testing.T) {
 						t.Error("incorrect session user ID")
 					}
 
+					if input.ExpectedPasswordHash != user.PasswordHash {
+						t.Error("incorrect expected password hash")
+					}
+
 					if tt.sessionErr != nil {
 						return nil, tt.sessionErr
 					}

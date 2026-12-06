@@ -14,8 +14,9 @@ import (
 )
 
 type UserRepository struct {
-	db      *sql.DB
-	queries *identitydb.Queries
+	db             *sql.DB
+	queries        *identitydb.Queries
+	sensitiveGuard *SensitiveOperationGuard
 }
 
 func NewUserRepository(db *sql.DB) *UserRepository {
@@ -142,4 +143,10 @@ func (r *UserRepository) FindByID(
 	}
 
 	return toDomainUser(row), nil
+}
+
+func (r *UserRepository) ConfigureSensitiveOperations(
+	guard *SensitiveOperationGuard,
+) {
+	r.sensitiveGuard = guard
 }

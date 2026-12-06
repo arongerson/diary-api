@@ -134,6 +134,16 @@ func (h *LoginHandler) Login(
 				nil,
 			)
 
+		case errors.Is(err, domain.ErrTOTPRateLimited):
+
+			response.Error(
+				w,
+				http.StatusTooManyRequests,
+				"TOTP_RATE_LIMITED",
+				"Too many authentication attempts",
+				nil,
+			)
+
 		default:
 			slog.Error("login failed", "error", err)
 
@@ -145,6 +155,21 @@ func (h *LoginHandler) Login(
 				nil,
 			)
 		}
+
+		return
+	}
+
+	if result.TwoFactorRequired {
+
+		response.Success(
+			w,
+			http.StatusAccepted,
+			dto.LoginChallengeResponse{
+				TwoFactorRequired: true,
+				ChallengeToken:    result.ChallengeToken,
+				ExpiresIn:         result.ExpiresIn,
+			},
+		)
 
 		return
 	}

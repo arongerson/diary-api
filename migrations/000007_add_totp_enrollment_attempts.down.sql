@@ -1,0 +1,3 @@
+ALTER TABLE user_two_factor
+DROP CHECK chk_totp_enrollment_attempts,
+DROP COLUMN enrollment_attempts;

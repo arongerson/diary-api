@@ -218,6 +218,22 @@ func (q *Queries) GetUserForUpdate(ctx context.Context, id int64) (User, error) 
 	return i, err
 }
 
+const softDeleteUser = `-- name: SoftDeleteUser :execrows
+UPDATE users
+SET deleted_at = CURRENT_TIMESTAMP(6),
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeleteUser(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, softDeleteUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateFailedLoginState = `-- name: UpdateFailedLoginState :exec
 UPDATE users
 SET failed_login_attempts = ?,
@@ -251,6 +267,25 @@ func (q *Queries) UpdateLastLogin(ctx context.Context, id int64) error {
 	return err
 }
 
+const updateUserEmail = `-- name: UpdateUserEmail :exec
+UPDATE users
+SET email = ?,
+    email_verified = FALSE,
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND deleted_at IS NULL
+`
+
+type UpdateUserEmailParams struct {
+	Email string
+	ID    int64
+}
+
+func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) error {
+	_, err := q.db.ExecContext(ctx, updateUserEmail, arg.Email, arg.ID)
+	return err
+}
+
 const updateUserPassword = `-- name: UpdateUserPassword :exec
 UPDATE users
 SET password_hash = ?
@@ -265,5 +300,24 @@ type UpdateUserPasswordParams struct {
 
 func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
 	_, err := q.db.ExecContext(ctx, updateUserPassword, arg.PasswordHash, arg.ID)
+	return err
+}
+
+const updateUserPhoneNumber = `-- name: UpdateUserPhoneNumber :exec
+UPDATE users
+SET phone_number = ?,
+    phone_verified = FALSE,
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND deleted_at IS NULL
+`
+
+type UpdateUserPhoneNumberParams struct {
+	PhoneNumber sql.NullString
+	ID          int64
+}
+
+func (q *Queries) UpdateUserPhoneNumber(ctx context.Context, arg UpdateUserPhoneNumberParams) error {
+	_, err := q.db.ExecContext(ctx, updateUserPhoneNumber, arg.PhoneNumber, arg.ID)
 	return err
 }

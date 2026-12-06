@@ -15,6 +15,7 @@ import (
 	"diary-api/internal/platform/config"
 	"diary-api/internal/platform/database"
 	"diary-api/internal/platform/httpserver"
+	"diary-api/internal/platform/notification"
 	"diary-api/internal/platform/security"
 	"diary-api/internal/platform/storage"
 
@@ -81,6 +82,13 @@ func run() error {
 		cfg.Auth.RefreshTokenTTL,
 	)
 
+	if err != nil {
+		return fmt.Errorf(
+			"initialize identity module: %w",
+			err,
+		)
+	}
+
 	diaryModule := diary.NewModule(
 		db,
 		identityModule.AuthenticationMiddleware(),
@@ -90,6 +98,92 @@ func run() error {
 
 	if err != nil {
 		return err
+	}
+
+	verificationConfig, err := config.LoadVerificationConfig()
+
+	if err != nil {
+		return fmt.Errorf(
+			"load verification configuration: %w",
+			err,
+		)
+	}
+
+	codeManager, err := security.NewVerificationCodeManager(
+		verificationConfig.CodeSecret,
+	)
+
+	if err != nil {
+		return fmt.Errorf(
+			"initialize verification codes: %w",
+			err,
+		)
+	}
+
+	emailSender, err := notification.NewSMTPSender(
+		verificationConfig.SMTPHost,
+		verificationConfig.SMTPPort,
+		verificationConfig.SMTPFrom,
+	)
+
+	if err != nil {
+		return fmt.Errorf(
+			"initialize email sender: %w",
+			err,
+		)
+	}
+
+	if err := identityModule.ConfigurePasswordManagement(
+		codeManager,
+		emailSender,
+	); err != nil {
+
+		return fmt.Errorf(
+			"configure password management: %w",
+			err,
+		)
+	}
+
+	totpConfig, err := config.LoadTOTPConfig()
+
+	if err != nil {
+		return fmt.Errorf(
+			"load TOTP configuration: %w",
+			err,
+		)
+	}
+
+	secretCipher, err := security.NewSecretCipher(
+		totpConfig.EncryptionKey,
+	)
+
+	if err != nil {
+		return fmt.Errorf(
+			"initialize secret cipher: %w",
+			err,
+		)
+	}
+
+	totpManager, err := security.NewTOTPManager(
+		totpConfig.Issuer,
+	)
+
+	if err != nil {
+		return fmt.Errorf(
+			"initialize TOTP manager: %w",
+			err,
+		)
+	}
+
+	if err := identityModule.ConfigureTOTP(
+		secretCipher,
+		totpManager,
+	); err != nil {
+
+		return fmt.Errorf(
+			"configure TOTP: %w",
+			err,
+		)
 	}
 
 	mediaStorage, err := storage.NewLocalStorage(
@@ -112,10 +206,6 @@ func run() error {
 		mediaLimits,
 		identityModule.AuthenticationMiddleware(),
 	)
-
-	if err != nil {
-		return fmt.Errorf("initialize identity module: %w", err)
-	}
 
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Get("/health", healthHandler)

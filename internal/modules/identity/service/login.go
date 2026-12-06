@@ -54,18 +54,29 @@ type LoginInput struct {
 }
 
 type LoginResult struct {
-	User         *domain.User
-	AccessToken  string
-	RefreshToken string
-	ExpiresIn    int64
+	User              *domain.User
+	AccessToken       string
+	RefreshToken      string
+	ExpiresIn         int64
+	TwoFactorRequired bool
+	ChallengeToken    string
+}
+
+type LoginChallengeIssuer interface {
+	IssueChallenge(
+		ctx context.Context,
+		userID int64,
+		expectedPasswordHash string,
+	) (string, error)
 }
 
 type LoginService struct {
-	users     LoginRepository
-	hasher    LoginPasswordHasher
-	tokens    AccessTokenIssuer
-	sessions  SessionCreator
-	dummyHash string
+	users      LoginRepository
+	hasher     LoginPasswordHasher
+	tokens     AccessTokenIssuer
+	sessions   SessionCreator
+	dummyHash  string
+	challenges LoginChallengeIssuer
 }
 
 func NewLoginService(
@@ -148,6 +159,49 @@ func (s *LoginService) Login(
 		},
 	)
 
+	if errors.Is(err, domain.ErrTwoFactorRequired) &&
+		valid &&
+		s.challenges != nil {
+
+		challenge, challengeErr :=
+			s.challenges.IssueChallenge(
+				ctx,
+				user.ID,
+				user.PasswordHash,
+			)
+
+		if challengeErr != nil {
+
+			switch {
+			case errors.Is(
+				challengeErr,
+				domain.ErrAccountChanged,
+			),
+				errors.Is(
+					challengeErr,
+					domain.ErrAccountLocked,
+				),
+				errors.Is(
+					challengeErr,
+					domain.ErrUserNotFound,
+				):
+
+				return nil, domain.ErrInvalidCredentials
+
+			default:
+				return nil, challengeErr
+			}
+		}
+
+		return &LoginResult{
+			TwoFactorRequired: true,
+			ChallengeToken:    challenge,
+			ExpiresIn: int64(
+				domain.LoginChallengeTTL.Seconds(),
+			),
+		}, nil
+	}
+
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrUserNotFound),
@@ -171,17 +225,33 @@ func (s *LoginService) Login(
 	session, err := s.sessions.CreateSession(
 		ctx,
 		SessionInput{
-			UserID:    authenticatedUser.ID,
-			UserAgent: input.UserAgent,
-			IPAddress: input.IPAddress,
+			UserID:               authenticatedUser.ID,
+			UserAgent:            input.UserAgent,
+			IPAddress:            input.IPAddress,
+			ExpectedPasswordHash: authenticatedUser.PasswordHash,
 		},
 	)
 
 	if err != nil {
-		return nil, fmt.Errorf(
-			"create login session: %w",
-			err,
-		)
+
+		switch {
+
+		case errors.Is(err, domain.ErrTwoFactorRequired):
+			return nil, domain.ErrTwoFactorRequired
+
+		case errors.Is(err, domain.ErrAccountChanged),
+			errors.Is(err, domain.ErrAccountLocked),
+			errors.Is(err, domain.ErrUserNotFound),
+			errors.Is(err, domain.ErrInvalidCredentials):
+
+			return nil, domain.ErrInvalidCredentials
+
+		default:
+			return nil, fmt.Errorf(
+				"create login session: %w",
+				err,
+			)
+		}
 	}
 
 	token, err := s.tokens.GenerateAccessToken(
@@ -202,4 +272,10 @@ func (s *LoginService) Login(
 		RefreshToken: session.RefreshToken,
 		ExpiresIn:    s.tokens.ExpiresIn(),
 	}, nil
+}
+
+func (s *LoginService) ConfigureChallenges(
+	issuer LoginChallengeIssuer,
+) {
+	s.challenges = issuer
 }

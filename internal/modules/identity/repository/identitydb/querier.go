@@ -10,9 +10,14 @@ import (
 
 type Querier interface {
 	CompleteSuccessfulLogin(ctx context.Context, id int64) error
+	ConsumeRecoveryCode(ctx context.Context, id int64) (int64, error)
+	CountRemainingRecoveryCodes(ctx context.Context, userID int64) (int64, error)
+	CreateRecoveryCode(ctx context.Context, arg CreateRecoveryCodeParams) error
 	CreateSession(ctx context.Context, arg CreateSessionParams) (int64, error)
 	CreateSessionFamily(ctx context.Context, arg CreateSessionFamilyParams) (int64, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (int64, error)
+	DeleteUserRecoveryCodes(ctx context.Context, userID int64) error
+	GetRecoveryCodeForUpdate(ctx context.Context, arg GetRecoveryCodeForUpdateParams) (RecoveryCode, error)
 	GetSessionByID(ctx context.Context, id int64) (AuthSession, error)
 	GetSessionByTokenHash(ctx context.Context, refreshTokenHash []byte) (AuthSession, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
@@ -26,9 +31,12 @@ type Querier interface {
 	RevokeAllUserSessions(ctx context.Context, userID int64) error
 	RevokeSession(ctx context.Context, id int64) error
 	RevokeSessionFamily(ctx context.Context, arg RevokeSessionFamilyParams) (int64, error)
+	SoftDeleteUser(ctx context.Context, id int64) (int64, error)
 	UpdateFailedLoginState(ctx context.Context, arg UpdateFailedLoginStateParams) error
 	UpdateLastLogin(ctx context.Context, id int64) error
+	UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) error
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
+	UpdateUserPhoneNumber(ctx context.Context, arg UpdateUserPhoneNumberParams) error
 }
 
 var _ Querier = (*Queries)(nil)

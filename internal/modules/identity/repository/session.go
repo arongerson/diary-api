@@ -27,18 +27,56 @@ func (r *SessionRepository) Create(
 	ctx context.Context,
 	session *domain.Session,
 ) error {
+
+	if session == nil ||
+		session.UserID <= 0 ||
+		session.ExpectedPasswordHash == "" {
+
+		return domain.ErrInvalidCredentials
+	}
+
 	tx, err := r.db.BeginTx(ctx, nil)
 
 	if err != nil {
-		return fmt.Errorf(
-			"begin session transaction: %w",
-			err,
-		)
+		return err
 	}
 
 	defer tx.Rollback()
 
 	queries := r.queries.WithTx(tx)
+
+	user, err := lockAccountForChange(
+		ctx,
+		queries,
+		session.UserID,
+		session.ExpectedPasswordHash,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	if user.TwoFactorEnabled {
+		return domain.ErrTwoFactorRequired
+	}
+
+	if err := insertAuthenticatedSession(
+		ctx,
+		queries,
+		session,
+	); err != nil {
+
+		return err
+	}
+
+	return tx.Commit()
+}
+
+func insertAuthenticatedSession(
+	ctx context.Context,
+	queries *identitydb.Queries,
+	session *domain.Session,
+) error {
 
 	familyID, err := queries.CreateSessionFamily(
 		ctx,
@@ -87,13 +125,6 @@ func (r *SessionRepository) Create(
 	if err != nil {
 		return fmt.Errorf(
 			"create initial session: %w",
-			err,
-		)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf(
-			"commit session creation: %w",
 			err,
 		)
 	}

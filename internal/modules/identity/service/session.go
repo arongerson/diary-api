@@ -21,9 +21,10 @@ type RefreshTokenGenerator interface {
 }
 
 type SessionInput struct {
-	UserID    int64
-	UserAgent *string
-	IPAddress *string
+	UserID               int64
+	UserAgent            *string
+	IPAddress            *string
+	ExpectedPasswordHash string
 }
 
 type SessionResult struct {
@@ -77,11 +78,12 @@ func (s *SessionService) CreateSession(
 	expiresAt := time.Now().UTC().Add(s.ttl)
 
 	session := &domain.Session{
-		UserID:           input.UserID,
-		RefreshTokenHash: hash,
-		UserAgent:        input.UserAgent,
-		IPAddress:        input.IPAddress,
-		ExpiresAt:        expiresAt,
+		UserID:               input.UserID,
+		RefreshTokenHash:     hash,
+		UserAgent:            input.UserAgent,
+		IPAddress:            input.IPAddress,
+		ExpiresAt:            expiresAt,
+		ExpectedPasswordHash: input.ExpectedPasswordHash,
 	}
 
 	if err := s.sessions.Create(ctx, session); err != nil {

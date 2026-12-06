@@ -85,3 +85,27 @@ WHERE id = ?
 AND deleted_at IS NULL
 AND locked = FALSE;
 
+-- name: UpdateUserEmail :exec
+UPDATE users
+SET email = ?,
+    email_verified = FALSE,
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND deleted_at IS NULL;
+
+
+-- name: UpdateUserPhoneNumber :exec
+UPDATE users
+SET phone_number = ?,
+    phone_verified = FALSE,
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND deleted_at IS NULL;
+
+
+-- name: SoftDeleteUser :execrows
+UPDATE users
+SET deleted_at = CURRENT_TIMESTAMP(6),
+    updated_at = CURRENT_TIMESTAMP(6)
+WHERE id = ?
+  AND deleted_at IS NULL;

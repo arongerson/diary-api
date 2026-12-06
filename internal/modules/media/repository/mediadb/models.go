@@ -214,6 +214,17 @@ type EntryAttachment struct {
 	MediaType        EntryAttachmentsMediaType
 }
 
+type LoginChallenge struct {
+	ID               int64
+	UserID           int64
+	TokenHash        []byte
+	AccountStateHash []byte
+	Attempts         int32
+	ExpiresAt        time.Time
+	ConsumedAt       sql.NullTime
+	CreatedAt        time.Time
+}
+
 type RecoveryCode struct {
 	ID         int64
 	UserID     int64
@@ -241,11 +252,14 @@ type User struct {
 }
 
 type UserTwoFactor struct {
-	UserID          int64
-	EncryptedSecret []byte
-	LastUsedStep    sql.NullInt64
-	CreatedAt       time.Time
-	ConfirmedAt     sql.NullTime
+	UserID                   int64
+	EncryptedSecret          []byte
+	LastUsedStep             sql.NullInt64
+	CreatedAt                time.Time
+	ConfirmedAt              sql.NullTime
+	EnrollmentAttempts       int32
+	SensitiveFailedAttempts  int32
+	SensitiveWindowStartedAt sql.NullTime
 }
 
 type VerificationCode struct {
