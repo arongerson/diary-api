@@ -21,6 +21,9 @@ const (
 	keyLength   uint32 = 32
 )
 
+// Shared across every hasher instance in this process.
+var passwordSlots = make(chan struct{}, 2)
+
 type PasswordHasher struct{}
 
 func NewPasswordHasher() *PasswordHasher {
@@ -34,6 +37,8 @@ func (h *PasswordHasher) Hash(password string) (string, error) {
 		return "", fmt.Errorf("generate salt: %w", err)
 	}
 
+	passwordSlots <- struct{}{}
+	defer func() { <-passwordSlots }()
 	hash := argon2.IDKey(
 		[]byte(password),
 		salt,
@@ -133,6 +138,8 @@ func (h *PasswordHasher) Verify(
 		return false, ErrInvalidHash
 	}
 
+	passwordSlots <- struct{}{}
+	defer func() { <-passwordSlots }()
 	actualHash := argon2.IDKey(
 		[]byte(password),
 		salt,

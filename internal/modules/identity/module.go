@@ -136,26 +136,33 @@ func (m *Module) RegisterRoutes(
 		m.sessionValidator,
 	)
 
+	registerLimit := middleware.NewRateLimiter(5, time.Hour, 20000).Middleware(false)
+	loginLimit := middleware.NewRateLimiter(20, time.Minute, 20000).Middleware(false)
+	refreshLimit := middleware.NewRateLimiter(30, time.Minute, 20000).Middleware(false)
+	forgotLimit := middleware.NewRateLimiter(10, time.Hour, 20000).Middleware(false)
+	resetLimit := middleware.NewRateLimiter(10, time.Minute, 20000).Middleware(false)
+	challengeLimit := middleware.NewRateLimiter(20, time.Minute, 20000).Middleware(false)
+	sensitiveLimit := middleware.NewRateLimiter(10, time.Minute, 20000).Middleware(true)
 	router.Route("/auth", func(r chi.Router) {
-		r.Post(
+		r.With(registerLimit).Post(
 			"/register",
 			m.authHandler.Register,
 		)
 
-		r.Post(
+		r.With(loginLimit).Post(
 			"/login",
 			m.loginHandler.Login,
 		)
 
 		if m.loginChallengeHandler != nil {
 
-			r.Post(
+			r.With(challengeLimit).Post(
 				"/login/2fa",
 				m.loginChallengeHandler.Verify,
 			)
 		}
 
-		r.Post(
+		r.With(refreshLimit).Post(
 			"/refresh",
 			m.refreshHandler.Refresh,
 		)
@@ -172,12 +179,12 @@ func (m *Module) RegisterRoutes(
 
 		if m.passwordHandler != nil {
 
-			r.Post(
+			r.With(forgotLimit).Post(
 				"/forgot-password",
 				m.passwordHandler.ForgotPassword,
 			)
 
-			r.Post(
+			r.With(resetLimit).Post(
 				"/reset-password",
 				m.passwordHandler.ResetPassword,
 			)
@@ -185,12 +192,12 @@ func (m *Module) RegisterRoutes(
 
 		if m.emailVerificationHandler != nil {
 
-			r.With(authenticate).Post(
+			r.With(authenticate, sensitiveLimit).Post(
 				"/request-email-verification",
 				m.emailVerificationHandler.RequestVerification,
 			)
 
-			r.With(authenticate).Post(
+			r.With(authenticate, sensitiveLimit).Post(
 				"/verify-email",
 				m.emailVerificationHandler.VerifyEmail,
 			)
@@ -203,17 +210,17 @@ func (m *Module) RegisterRoutes(
 		if m.totpHandler != nil &&
 			m.loginChallengeHandler != nil {
 
-			r.Post(
+			r.With(sensitiveLimit).Post(
 				"/me/2fa/setup",
 				m.totpHandler.Setup,
 			)
 
-			r.Post(
+			r.With(sensitiveLimit).Post(
 				"/me/2fa/enable",
 				m.totpHandler.Enable,
 			)
 
-			r.Post(
+			r.With(sensitiveLimit).Post(
 				"/me/2fa/disable",
 				m.totpHandler.Disable,
 			)
@@ -223,7 +230,7 @@ func (m *Module) RegisterRoutes(
 				m.totpHandler.CountRecoveryCodes,
 			)
 
-			r.Post(
+			r.With(sensitiveLimit).Post(
 				"/me/2fa/recovery-codes/regenerate",
 				m.totpHandler.RegenerateRecoveryCodes,
 			)
@@ -234,12 +241,12 @@ func (m *Module) RegisterRoutes(
 			m.userHandler.GetProfile,
 		)
 
-		r.Patch(
+		r.With(sensitiveLimit).Patch(
 			"/me",
 			m.accountHandler.UpdateProfile,
 		)
 
-		r.Delete(
+		r.With(sensitiveLimit).Delete(
 			"/me",
 			m.accountHandler.DeleteAccount,
 		)
@@ -256,7 +263,7 @@ func (m *Module) RegisterRoutes(
 
 		if m.passwordHandler != nil {
 
-			r.Put(
+			r.With(sensitiveLimit).Put(
 				"/me/password",
 				m.passwordHandler.ChangePassword,
 			)

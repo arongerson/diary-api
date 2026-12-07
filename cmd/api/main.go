@@ -15,6 +15,7 @@ import (
 	"diary-api/internal/platform/config"
 	"diary-api/internal/platform/database"
 	"diary-api/internal/platform/httpserver"
+	platformmiddleware "diary-api/internal/platform/middleware"
 	"diary-api/internal/platform/notification"
 	"diary-api/internal/platform/security"
 	"diary-api/internal/platform/storage"
@@ -63,7 +64,17 @@ func run() error {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
+	httpSecurity, err := config.LoadHTTPSecurityConfig(cfg.App.Environment)
+	if err != nil {
+		return err
+	}
+	router.Use(platformmiddleware.SecurityHeaders)
 	router.Use(middleware.Recoverer)
+	router.Use(platformmiddleware.ClientIP(httpSecurity.TrustedProxies))
+	router.Use(platformmiddleware.TransferDeadlines)
+	router.Use(platformmiddleware.NewRateLimiter(300, time.Minute, 20000).Middleware(false))
+	router.Use(platformmiddleware.CORS(httpSecurity.Origins))
+	router.Use(platformmiddleware.RequestLimit)
 
 	tokenManager, err := security.NewTokenManager(
 		cfg.Auth.JWTSecret,
@@ -224,8 +235,9 @@ func run() error {
 		Addr:              fmt.Sprintf(":%d", cfg.App.Port),
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		ReadTimeout:       10 * time.Minute,
+		WriteTimeout:      10 * time.Minute,
+		MaxHeaderBytes:    32 * 1024,
 		IdleTimeout:       60 * time.Second,
 	}
 

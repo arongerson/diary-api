@@ -96,6 +96,9 @@ func Load() (Config, error) {
 		15*time.Minute,
 	)
 
+	if err != nil {
+		return Config{}, err
+	}
 	cfg.Auth.RefreshTokenTTL, err = getDuration(
 		"AUTH_REFRESH_TOKEN_TTL",
 		30*24*time.Hour,

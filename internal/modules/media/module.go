@@ -2,7 +2,9 @@ package media
 
 import (
 	"database/sql"
+	"diary-api/internal/platform/middleware"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -71,7 +73,7 @@ func (m *Module) RegisterRoutes(
 	router chi.Router,
 ) {
 
-	router.With(m.authenticate).Post(
+	router.With(m.authenticate, middleware.NewRateLimiter(20, time.Minute, 20000).Middleware(true)).Post(
 		"/diaries/{id}/entries/{entryId}/attachments",
 		m.uploadHandler.Upload,
 	)

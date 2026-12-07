@@ -428,3 +428,38 @@ Additional coverage to consider:
 
 Avoid unnecessary duplication of existing
 unit tests and integration tests.
+
+## TD-022: HTTP security infrastructure improvements
+
+Priority: Medium
+Status: Partially deferred
+
+Completed in Phase 8.1:
+
+- Security response headers.
+- Explicit CORS allowlist.
+- Trusted proxy handling.
+- Global and endpoint-specific rate limiting.
+- Request body restrictions.
+- Media transfer deadlines.
+- Shared Argon2id concurrency restriction.
+- Essential middleware security tests.
+
+Remaining for Phase 8.2:
+
+- Bounded password hashing wait queue.
+- Cancellation-aware password operations.
+- Account-wide second-factor rate limiting.
+
+Remaining for Phase 8.4:
+
+- HTTPS and HSTS.
+- Production reverse proxy configuration.
+- Deployment-specific resource limits.
+
+Future scaling improvements:
+
+- Distributed rate limiting.
+- Configurable password hashing concurrency.
+- More precise Retry-After calculation.
+- Consistent oversized chunked-request responses.
