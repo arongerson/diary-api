@@ -125,7 +125,7 @@ func (s *LoginService) Login(
 	if errors.Is(err, domain.ErrUserNotFound) {
 		// Reduce timing differences between existing
 		// and nonexistent accounts.
-		if _, err := s.hasher.Verify(
+		if _, err := verifyPassword(ctx, s.hasher,
 			input.Password,
 			s.dummyHash,
 		); err != nil {
@@ -141,7 +141,7 @@ func (s *LoginService) Login(
 		return nil, fmt.Errorf("find login account: %w", err)
 	}
 
-	valid, err := s.hasher.Verify(
+	valid, err := verifyPassword(ctx, s.hasher,
 		input.Password,
 		user.PasswordHash,
 	)

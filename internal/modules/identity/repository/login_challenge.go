@@ -304,6 +304,9 @@ func (r *TOTPRepository) CompleteChallenge(
 		return nil, domain.ErrTOTPRateLimited
 	}
 
+	if err := checkSecondFactorLimit(ctx, tx, userID); err != nil {
+		return nil, err
+	}
 	verificationErr := r.verifyLoginSecondFactor(
 		ctx,
 		tx,
@@ -340,6 +343,9 @@ func (r *TOTPRepository) CompleteChallenge(
 			return nil, err
 		}
 
+		if err := recordSecondFactorFailure(ctx, tx, userID); err != nil {
+			return nil, err
+		}
 		// Persist failed verification attempts.
 		if err := tx.Commit(); err != nil {
 			return nil, err

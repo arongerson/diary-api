@@ -113,6 +113,9 @@ func (h *LoginHandler) Login(
 	)
 
 	if err != nil {
+		if writePasswordBusy(w, err) {
+			return
+		}
 		switch {
 		case errors.Is(err, domain.ErrInvalidCredentials):
 			w.Header().Set("WWW-Authenticate", `Bearer realm="diary-api"`)

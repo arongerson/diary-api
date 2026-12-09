@@ -9,10 +9,13 @@ import (
 )
 
 type VerificationConfig struct {
-	SMTPHost   string
-	SMTPPort   int
-	SMTPFrom   string
-	CodeSecret []byte
+	SMTPHost     string
+	SMTPPort     int
+	SMTPFrom     string
+	CodeSecret   []byte
+	SMTPTLSMode  string
+	SMTPUsername string
+	SMTPPassword string
 }
 
 func LoadVerificationConfig() (
@@ -46,6 +49,21 @@ func LoadVerificationConfig() (
 	}
 
 	cfg.SMTPPort = value
+	cfg.SMTPTLSMode = strings.ToLower(strings.TrimSpace(os.Getenv("SMTP_TLS_MODE")))
+	if cfg.SMTPTLSMode == "" {
+		cfg.SMTPTLSMode = "none"
+	}
+	cfg.SMTPUsername = os.Getenv("SMTP_USERNAME")
+	cfg.SMTPPassword = os.Getenv("SMTP_PASSWORD")
+	if cfg.SMTPTLSMode != "none" && cfg.SMTPTLSMode != "starttls" && cfg.SMTPTLSMode != "implicit" {
+		return cfg, fmt.Errorf("invalid SMTP_TLS_MODE")
+	}
+	if (cfg.SMTPUsername == "") != (cfg.SMTPPassword == "") {
+		return cfg, fmt.Errorf("SMTP credentials must be supplied together")
+	}
+	if cfg.SMTPTLSMode == "none" && cfg.SMTPUsername != "" {
+		return cfg, fmt.Errorf("SMTP credentials require TLS")
+	}
 
 	secret := strings.TrimSpace(
 		os.Getenv("VERIFICATION_CODE_SECRET"),

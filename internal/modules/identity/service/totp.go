@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"diary-api/internal/platform/notification"
 	"time"
 
 	"diary-api/internal/modules/identity/domain"
@@ -46,6 +47,7 @@ type TOTPEnrollmentRepository interface {
 }
 
 type TOTPService struct {
+	noticeSender  notification.EmailSender
 	users         UserReader
 	repository    TOTPEnrollmentRepository
 	verifier      AccountPasswordVerifier
@@ -166,6 +168,7 @@ func (s *TOTPService) Enable(
 		return nil, err
 	}
 
+	securityNotice(ctx, s.noticeSender, user, "Two-factor authentication enabled")
 	return recoveryCodePlaintexts(codes), nil
 }
 
@@ -203,7 +206,7 @@ func (s *TOTPService) confirmAccount(
 		return nil, domain.ErrAccountLocked
 	}
 
-	valid, err := s.verifier.Verify(
+	valid, err := verifyPassword(ctx, s.verifier,
 		currentPassword,
 		user.PasswordHash,
 	)
@@ -244,12 +247,16 @@ func (s *TOTPService) Disable(
 		return domain.ErrTOTPNotEnabled
 	}
 
-	return s.repository.Disable(
+	err = s.repository.Disable(
 		ctx,
 		userID,
 		user.PasswordHash,
 		factor,
 	)
+	if err == nil {
+		securityNotice(ctx, s.noticeSender, user, "Two-factor authentication disabled")
+	}
+	return err
 }
 
 func recoveryCodePlaintexts(
@@ -315,6 +322,7 @@ func (s *TOTPService) RegenerateRecoveryCodes(
 		return nil, err
 	}
 
+	securityNotice(ctx, s.noticeSender, user, "Recovery codes regenerated")
 	return recoveryCodePlaintexts(codes), nil
 }
 
@@ -331,4 +339,8 @@ func (s *TOTPService) CountRecoveryCodes(
 		ctx,
 		userID,
 	)
+}
+
+func (s *TOTPService) ConfigureSecurityNotices(sender notification.EmailSender) {
+	s.noticeSender = sender
 }

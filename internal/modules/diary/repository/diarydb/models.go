@@ -234,21 +234,23 @@ type RecoveryCode struct {
 }
 
 type User struct {
-	ID                  int64
-	Username            string
-	PasswordHash        string
-	Email               string
-	PhoneNumber         sql.NullString
-	Locked              bool
-	LockedUntil         sql.NullTime
-	FailedLoginAttempts int32
-	EmailVerified       bool
-	PhoneVerified       bool
-	TwoFactorEnabled    bool
-	LastLoginAt         sql.NullTime
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	DeletedAt           sql.NullTime
+	ID                   int64
+	Username             string
+	PasswordHash         string
+	Email                string
+	PhoneNumber          sql.NullString
+	Locked               bool
+	LockedUntil          sql.NullTime
+	FailedLoginAttempts  int32
+	EmailVerified        bool
+	PhoneVerified        bool
+	TwoFactorEnabled     bool
+	LastLoginAt          sql.NullTime
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	DeletedAt            sql.NullTime
+	SecondFactorFailures int32
+	SecondFactorWindow   sql.NullTime
 }
 
 type UserTwoFactor struct {

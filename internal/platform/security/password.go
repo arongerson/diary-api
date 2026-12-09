@@ -1,12 +1,14 @@
 package security
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -22,7 +24,7 @@ const (
 )
 
 // Shared across every hasher instance in this process.
-var passwordSlots = make(chan struct{}, 2)
+var passwordSlots = newPasswordGate(2, 8, 5*time.Second)
 
 type PasswordHasher struct{}
 
@@ -31,14 +33,21 @@ func NewPasswordHasher() *PasswordHasher {
 }
 
 func (h *PasswordHasher) Hash(password string) (string, error) {
+	return h.HashContext(context.Background(), password)
+}
+
+func (h *PasswordHasher) HashContext(ctx context.Context, password string) (string, error) {
 	salt := make([]byte, saltLength)
 
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("generate salt: %w", err)
 	}
 
-	passwordSlots <- struct{}{}
-	defer func() { <-passwordSlots }()
+	release, err := passwordSlots.acquire(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer release()
 	hash := argon2.IDKey(
 		[]byte(password),
 		salt,
@@ -66,6 +75,10 @@ func (h *PasswordHasher) Verify(
 	password string,
 	encodedHash string,
 ) (bool, error) {
+	return h.VerifyContext(context.Background(), password, encodedHash)
+}
+
+func (h *PasswordHasher) VerifyContext(ctx context.Context, password, encodedHash string) (bool, error) {
 	if len(encodedHash) > 255 {
 		return false, ErrInvalidHash
 	}
@@ -138,8 +151,11 @@ func (h *PasswordHasher) Verify(
 		return false, ErrInvalidHash
 	}
 
-	passwordSlots <- struct{}{}
-	defer func() { <-passwordSlots }()
+	release, err := passwordSlots.acquire(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	actualHash := argon2.IDKey(
 		[]byte(password),
 		salt,

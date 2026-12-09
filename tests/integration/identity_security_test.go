@@ -45,6 +45,7 @@ func (m *phase76Mailbox) code(t *testing.T, recipient string) string {
 	return code
 }
 func phase76Router(t *testing.T, db *sql.DB) (http.Handler, *phase76Mailbox) {
+	t.Setenv("RECOVERY_CODE_SECRET", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	t.Helper()
 	tokens, err := security.NewTokenManager("integration-test-secret-at-least-32-bytes", "diary-api", "diary-client", 15*time.Minute)
 	if err != nil {

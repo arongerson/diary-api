@@ -78,6 +78,10 @@ func (r *UserRepository) UpdateProfile(
 		return nil, err
 	}
 
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
+		return nil, err
+	}
+
 	// Reject concurrent email changes.
 	if changes.Email != nil &&
 		user.Email != expectedEmail {
@@ -233,6 +237,10 @@ func (r *UserRepository) DeleteAccount(
 	)
 
 	if err != nil {
+		return err
+	}
+
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
 		return err
 	}
 

@@ -107,33 +107,59 @@ type RateLimiter struct {
 func NewRateLimiter(limit int, period time.Duration, capacity int) *RateLimiter {
 	return &RateLimiter{records: make(map[string]bucket), limit: limit, period: period, capacity: capacity}
 }
+
 func (l *RateLimiter) allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
 	if now.Sub(l.lastSweep) >= time.Minute {
 		for k, b := range l.records {
 			if now.Sub(b.updated) >= l.period {
 				delete(l.records, k)
 			}
 		}
+
 		l.lastSweep = now
 	}
+
 	b, ok := l.records[key]
+
 	if !ok {
 		if len(l.records) >= l.capacity {
 			return false
 		}
-		b = bucket{float64(l.limit), now}
+
+		b = bucket{
+			tokens:  float64(l.limit),
+			updated: now,
+		}
 	}
-	b.tokens = min(float64(l.limit), b.tokens+now.Sub(b.updated).Seconds()*float64(l.limit)/l.period.Seconds())
-	b.updated = now
+
+	// Refill only when time moves forward.
+	// Concurrent requests may acquire the mutex
+	// in a different order from their timestamps.
+	if now.After(b.updated) {
+		elapsed := now.Sub(b.updated).Seconds()
+
+		b.tokens = min(
+			float64(l.limit),
+			b.tokens+elapsed*float64(l.limit)/l.period.Seconds(),
+		)
+
+		b.updated = now
+	}
+
 	allowed := b.tokens >= 1
+
 	if allowed {
 		b.tokens--
 	}
+
 	l.records[key] = b
+
 	return allowed
 }
+
 func (l *RateLimiter) Middleware(byUser bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

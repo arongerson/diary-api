@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 
 	"diary-api/internal/modules/diary"
 	"diary-api/internal/modules/identity"
+	identityrepo "diary-api/internal/modules/identity/repository"
 	"diary-api/internal/modules/media"
 
 	"github.com/go-chi/chi/v5"
@@ -59,6 +61,9 @@ func run() error {
 	}
 	defer db.Close()
 
+	if key, err := hex.DecodeString(os.Getenv("RECOVERY_CODE_SECRET")); err != nil || len(key) != 32 {
+		return fmt.Errorf("RECOVERY_CODE_SECRET must contain 32 hex-encoded bytes")
+	}
 	slog.Info("Database connection established")
 
 	router := chi.NewRouter()
@@ -131,10 +136,14 @@ func run() error {
 		)
 	}
 
-	emailSender, err := notification.NewSMTPSender(
+	if cfg.App.Environment != "development" && (verificationConfig.SMTPTLSMode == "none" || verificationConfig.SMTPUsername == "") {
+		return fmt.Errorf("non-development SMTP requires TLS and authentication")
+	}
+	emailSender, err := notification.NewSecureSMTPSender(
 		verificationConfig.SMTPHost,
 		verificationConfig.SMTPPort,
 		verificationConfig.SMTPFrom,
+		verificationConfig.SMTPTLSMode, verificationConfig.SMTPUsername, verificationConfig.SMTPPassword,
 	)
 
 	if err != nil {
@@ -241,6 +250,10 @@ func run() error {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	cleanupCtx, cancelCleanup := context.WithCancel(ctx)
+	cleanupDone := make(chan struct{})
+	go func() { defer close(cleanupDone); identityrepo.RunAuthCleanup(cleanupCtx, db) }()
+	defer func() { cancelCleanup(); <-cleanupDone }()
 	serverErrors := make(chan error, 1)
 
 	go func() {

@@ -61,6 +61,10 @@ func (r *UserRepository) ChangePassword(
 		return err
 	}
 
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
+		return err
+	}
+
 	if err := verifySensitiveOperation(
 		ctx,
 		tx,

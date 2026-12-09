@@ -42,7 +42,7 @@ func (s *AuthService) Register(
 	ctx context.Context,
 	input RegisterInput,
 ) (*domain.User, error) {
-	passwordHash, err := s.hasher.Hash(input.Password)
+	passwordHash, err := hashPassword(ctx, s.hasher, input.Password)
 
 	if err != nil {
 		return nil, fmt.Errorf("hash password: %w", err)

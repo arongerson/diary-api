@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"diary-api/internal/platform/notification"
 	"time"
 
 	"diary-api/internal/modules/identity/domain"
@@ -24,10 +25,11 @@ type LoginChallengeRepository interface {
 }
 
 type LoginChallengeService struct {
-	repository LoginChallengeRepository
-	tokens     LoginChallengeTokenManager
-	access     AccessTokenIssuer
-	refreshTTL time.Duration
+	noticeSender notification.EmailSender
+	repository   LoginChallengeRepository
+	tokens       LoginChallengeTokenManager
+	access       AccessTokenIssuer
+	refreshTTL   time.Duration
 }
 
 type LoginChallengeTokenManager interface {
@@ -129,6 +131,9 @@ func (s *LoginChallengeService) Verify(
 		return nil, err
 	}
 
+	if factor.UsesRecoveryCode() {
+		securityNotice(ctx, s.noticeSender, user, "Recovery code used to sign in")
+	}
 	accessToken, err := s.access.GenerateAccessToken(
 		user.ID,
 		session.FamilyID,
@@ -144,4 +149,8 @@ func (s *LoginChallengeService) Verify(
 		RefreshToken: refreshToken,
 		ExpiresIn:    s.access.ExpiresIn(),
 	}, nil
+}
+
+func (s *LoginChallengeService) ConfigureSecurityNotices(sender notification.EmailSender) {
+	s.noticeSender = sender
 }

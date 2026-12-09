@@ -148,7 +148,7 @@ func (s *PasswordService) ChangePassword(
 		return domain.ErrAccountLocked
 	}
 
-	valid, err := s.hasher.Verify(
+	valid, err := verifyPassword(ctx, s.hasher,
 		currentPassword,
 		user.PasswordHash,
 	)
@@ -165,18 +165,22 @@ func (s *PasswordService) ChangePassword(
 		return domain.ErrPasswordUnchanged
 	}
 
-	newHash, err := s.hasher.Hash(newPassword)
+	newHash, err := hashPassword(ctx, s.hasher, newPassword)
 
 	if err != nil {
 		return err
 	}
 
-	return s.repository.ChangePassword(
+	err = s.repository.ChangePassword(
 		ctx,
 		userID,
 		user.PasswordHash,
 		newHash,
 	)
+	if err == nil {
+		securityNotice(ctx, s.email, user, "Password changed")
+	}
+	return err
 }
 
 func (s *PasswordService) ForgotPassword(
@@ -320,7 +324,7 @@ func (s *PasswordService) ResetPassword(
 		return domain.ErrInvalidResetCode
 	}
 
-	newHash, err := s.hasher.Hash(newPassword)
+	newHash, err := hashPassword(ctx, s.hasher, newPassword)
 
 	if err != nil {
 		return err
@@ -345,5 +349,8 @@ func (s *PasswordService) ResetPassword(
 		return domain.ErrInvalidResetCode
 	}
 
+	if err == nil {
+		securityNotice(ctx, s.email, user, "Password reset")
+	}
 	return err
 }

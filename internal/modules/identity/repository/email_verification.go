@@ -57,6 +57,10 @@ func (r *UserRepository) IssueEmailVerificationCode(
 		return err
 	}
 
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
+		return err
+	}
+
 	if user.Email != code.ExpectedEmail {
 		return domain.ErrAccountChanged
 	}
@@ -175,6 +179,10 @@ func (r *UserRepository) VerifyEmail(
 	)
 
 	if err != nil {
+		return err
+	}
+
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
 		return err
 	}
 

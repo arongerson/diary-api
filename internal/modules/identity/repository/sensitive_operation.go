@@ -121,6 +121,9 @@ func (g *SensitiveOperationGuard) VerifyFactor(
 		return domain.ErrTOTPRateLimited
 	}
 
+	if err := checkSecondFactorLimit(ctx, tx, user.ID); err != nil {
+		return err
+	}
 	var verificationErr error
 
 	if factor.UsesRecoveryCode() {
@@ -229,6 +232,9 @@ func (g *SensitiveOperationGuard) VerifyFactor(
 			return err
 		}
 
+		if err := recordSecondFactorFailure(ctx, tx, user.ID); err != nil {
+			return err
+		}
 		return verificationErr
 	}
 

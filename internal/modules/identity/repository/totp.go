@@ -58,6 +58,10 @@ func (r *TOTPRepository) SaveEnrollment(
 		return err
 	}
 
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
+		return err
+	}
+
 	if user.TwoFactorEnabled {
 		return domain.ErrTOTPAlreadyEnabled
 	}
@@ -122,6 +126,10 @@ func (r *TOTPRepository) Enable(
 		return err
 	}
 
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
+		return err
+	}
+
 	if user.TwoFactorEnabled {
 		return domain.ErrTOTPAlreadyEnabled
 	}
@@ -175,6 +183,9 @@ func (r *TOTPRepository) Enable(
 		return domain.ErrTOTPSetupExpired
 	}
 
+	if err := checkSecondFactorLimit(ctx, tx, userID); err != nil {
+		return err
+	}
 	secret, err := r.cipher.Decrypt(
 		userID,
 		encryptedSecret,
@@ -209,6 +220,9 @@ func (r *TOTPRepository) Enable(
 			return err
 		}
 
+		if err := recordSecondFactorFailure(ctx, tx, userID); err != nil {
+			return err
+		}
 		if err := tx.Commit(); err != nil {
 			return err
 		}
@@ -310,6 +324,10 @@ func (r *TOTPRepository) Disable(
 	)
 
 	if err != nil {
+		return err
+	}
+
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
 		return err
 	}
 

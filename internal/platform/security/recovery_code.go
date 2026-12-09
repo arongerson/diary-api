@@ -1,16 +1,18 @@
 package security
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"os"
 	"strings"
 )
 
 const (
 	RecoveryCodeCount = 10
-	RecoveryCodeBytes = 8
+	RecoveryCodeBytes = 16
 )
 
 var ErrInvalidRecoveryCode = errors.New(
@@ -62,10 +64,7 @@ func (m *RecoveryCodeManager) Generate() (
 
 		seen[encoded] = struct{}{}
 
-		formatted := encoded[0:4] + "-" +
-			encoded[4:8] + "-" +
-			encoded[8:12] + "-" +
-			encoded[12:16]
+		formatted := encoded[0:8] + "-" + encoded[8:16] + "-" + encoded[16:24] + "-" + encoded[24:32]
 
 		hash, err := m.Hash(formatted)
 
@@ -92,11 +91,11 @@ func (m *RecoveryCodeManager) Hash(
 
 	switch len(normalized) {
 
-	case 19:
+	case 35:
 
-		if normalized[4] != '-' ||
-			normalized[9] != '-' ||
-			normalized[14] != '-' {
+		if normalized[8] != '-' ||
+			normalized[17] != '-' ||
+			normalized[26] != '-' {
 
 			return nil, ErrInvalidRecoveryCode
 		}
@@ -107,7 +106,7 @@ func (m *RecoveryCodeManager) Hash(
 			"",
 		)
 
-	case 16:
+	case 32:
 		// Also accept codes without separators.
 
 	default:
@@ -122,7 +121,12 @@ func (m *RecoveryCodeManager) Hash(
 		return nil, ErrInvalidRecoveryCode
 	}
 
-	hash := sha256.Sum256(decoded)
-
-	return hash[:], nil
+	key, err := hex.DecodeString(os.Getenv("RECOVERY_CODE_SECRET"))
+	if err != nil || len(key) != 32 {
+		return nil, errors.New("RECOVERY_CODE_SECRET must contain 32 hex-encoded bytes")
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("diary-recovery-v1:"))
+	mac.Write(decoded)
+	return mac.Sum(nil), nil
 }

@@ -129,6 +129,10 @@ func (r *TOTPRepository) RegenerateRecoveryCodes(
 		return err
 	}
 
+	if err := revalidateMutationSession(ctx, tx, user.ID); err != nil {
+		return err
+	}
+
 	if !user.TwoFactorEnabled {
 		return domain.ErrTOTPNotEnabled
 	}

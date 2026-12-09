@@ -240,6 +240,10 @@ func TestConcurrentRegistration(t *testing.T) {
 				strings.NewReader(body),
 			)
 
+			// Isolate this test from registration rate limits
+			// accumulated by other integration tests.
+			req.RemoteAddr = "192.0.2.100:12345"
+
 			req.Header.Set(
 				"Content-Type",
 				"application/json",

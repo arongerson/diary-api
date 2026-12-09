@@ -219,6 +219,9 @@ func writeAccountError(
 	w http.ResponseWriter,
 	err error,
 ) {
+	if writePasswordBusy(w, err) {
+		return
+	}
 
 	switch {
 

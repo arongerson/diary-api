@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"diary-api/internal/platform/notification"
 	"fmt"
 	"strings"
 	"time"
@@ -45,9 +46,10 @@ type UpdateProfileInput struct {
 }
 
 type AccountService struct {
-	repository AccountRepository
-	verifier   AccountPasswordVerifier
-	validate   *validator.Validate
+	noticeSender notification.EmailSender
+	repository   AccountRepository
+	verifier     AccountPasswordVerifier
+	validate     *validator.Validate
 }
 
 func NewAccountService(
@@ -123,7 +125,7 @@ func (s *AccountService) UpdateProfile(
 	if changes.Email != nil &&
 		*changes.Email != user.Email {
 
-		if err := s.confirmPassword(
+		if err := s.confirmPassword(ctx,
 			input.CurrentPassword,
 			user.PasswordHash,
 		); err != nil {
@@ -132,13 +134,17 @@ func (s *AccountService) UpdateProfile(
 		}
 	}
 
-	return s.repository.UpdateProfile(
+	updated, err := s.repository.UpdateProfile(
 		ctx,
 		userID,
 		user.PasswordHash,
 		user.Email,
 		changes,
 	)
+	if err == nil && updated.Email != user.Email {
+		securityNotice(ctx, s.noticeSender, user, "Email address changed")
+	}
+	return updated, err
 }
 
 func (s *AccountService) DeleteAccount(
@@ -156,7 +162,7 @@ func (s *AccountService) DeleteAccount(
 		return err
 	}
 
-	if err := s.confirmPassword(
+	if err := s.confirmPassword(ctx,
 		currentPassword,
 		user.PasswordHash,
 	); err != nil {
@@ -164,11 +170,15 @@ func (s *AccountService) DeleteAccount(
 		return err
 	}
 
-	return s.repository.DeleteAccount(
+	err = s.repository.DeleteAccount(
 		ctx,
 		userID,
 		user.PasswordHash,
 	)
+	if err == nil {
+		securityNotice(ctx, s.noticeSender, user, "Account deleted")
+	}
+	return err
 }
 
 func (s *AccountService) getActiveAccount(
@@ -200,6 +210,7 @@ func (s *AccountService) getActiveAccount(
 }
 
 func (s *AccountService) confirmPassword(
+	ctx context.Context,
 	password string,
 	passwordHash string,
 ) error {
@@ -212,7 +223,7 @@ func (s *AccountService) confirmPassword(
 		return domain.ErrIncorrectCurrentPassword
 	}
 
-	valid, err := s.verifier.Verify(
+	valid, err := verifyPassword(ctx, s.verifier,
 		password,
 		passwordHash,
 	)
@@ -229,4 +240,8 @@ func (s *AccountService) confirmPassword(
 	}
 
 	return nil
+}
+
+func (s *AccountService) ConfigureSecurityNotices(sender notification.EmailSender) {
+	s.noticeSender = sender
 }

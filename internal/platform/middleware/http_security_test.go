@@ -152,3 +152,29 @@ func TestPhase81RequestLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestRateLimiterOutOfOrderTimestamps(t *testing.T) {
+	l := NewRateLimiter(5, time.Hour, 100)
+
+	now := time.Now()
+
+	// Simulate five concurrent requests acquiring
+	// the mutex in reverse timestamp order.
+	for i := 0; i < 5; i++ {
+		requestTime := now.Add(
+			-time.Duration(i) * time.Millisecond,
+		)
+
+		if !l.allow("client", requestTime) {
+			t.Fatalf(
+				"request %d rejected: expected all five requests to be allowed",
+				i+1,
+			)
+		}
+	}
+
+	// The sixth request must be rejected.
+	if l.allow("client", now) {
+		t.Fatal("sixth request should be rejected")
+	}
+}

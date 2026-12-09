@@ -57,7 +57,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (int64, 
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at
+SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at, second_factor_failures, second_factor_window
 FROM users
 WHERE email = ?
   AND deleted_at IS NULL
@@ -83,12 +83,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.SecondFactorFailures,
+		&i.SecondFactorWindow,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at
+SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at, second_factor_failures, second_factor_window
 FROM users
 WHERE id = ?
   AND deleted_at IS NULL
@@ -114,12 +116,14 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.SecondFactorFailures,
+		&i.SecondFactorWindow,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at
+SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at, second_factor_failures, second_factor_window
 FROM users
 WHERE username = ?
   AND deleted_at IS NULL
@@ -145,12 +149,14 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.SecondFactorFailures,
+		&i.SecondFactorWindow,
 	)
 	return i, err
 }
 
 const getUserForLogin = `-- name: GetUserForLogin :one
-SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at
+SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at, second_factor_failures, second_factor_window
 FROM users
 WHERE (
     username = ?
@@ -183,12 +189,14 @@ func (q *Queries) GetUserForLogin(ctx context.Context, arg GetUserForLoginParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.SecondFactorFailures,
+		&i.SecondFactorWindow,
 	)
 	return i, err
 }
 
 const getUserForUpdate = `-- name: GetUserForUpdate :one
-SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at
+SELECT id, username, password_hash, email, phone_number, locked, locked_until, failed_login_attempts, email_verified, phone_verified, two_factor_enabled, last_login_at, created_at, updated_at, deleted_at, second_factor_failures, second_factor_window
 FROM users
 WHERE id = ?
 AND deleted_at IS NULL
@@ -214,6 +222,8 @@ func (q *Queries) GetUserForUpdate(ctx context.Context, id int64) (User, error) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.SecondFactorFailures,
+		&i.SecondFactorWindow,
 	)
 	return i, err
 }

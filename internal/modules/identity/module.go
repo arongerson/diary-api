@@ -17,6 +17,8 @@ import (
 )
 
 type Module struct {
+	accountService           *service.AccountService
+	noticeSender             notification.EmailSender
 	authHandler              *handler.AuthHandler
 	loginHandler             *handler.LoginHandler
 	userHandler              *handler.UserHandler
@@ -101,7 +103,8 @@ func NewModule(
 	)
 
 	return &Module{
-		db: db,
+		db:             db,
+		accountService: accountService,
 		authHandler: handler.NewAuthHandler(
 			authService,
 		),
@@ -297,6 +300,8 @@ func (m *Module) ConfigurePasswordManagement(
 
 	userRepository := m.userRepository
 
+	m.noticeSender = emailSender
+	m.accountService.ConfigureSecurityNotices(emailSender)
 	passwordService := service.NewPasswordService(
 		userRepository,
 		security.NewPasswordHasher(),
@@ -371,6 +376,8 @@ func (m *Module) ConfigureTOTP(
 			m.refreshTokenTTL,
 		)
 
+	totpService.ConfigureSecurityNotices(m.noticeSender)
+	challengeService.ConfigureSecurityNotices(m.noticeSender)
 	m.loginService.ConfigureChallenges(
 		challengeService,
 	)

@@ -109,6 +109,9 @@ func (h *AuthHandler) Register(
 	)
 
 	if err != nil {
+		if writePasswordBusy(w, err) {
+			return
+		}
 		if errors.Is(err, domain.ErrUserAlreadyExists) {
 			response.Error(
 				w,
