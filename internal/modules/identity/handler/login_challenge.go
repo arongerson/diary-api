@@ -81,10 +81,14 @@ func (h *LoginChallengeHandler) Verify(
 		w,
 		http.StatusOK,
 		dto.LoginResponse{
-			AccessToken:  result.AccessToken,
-			RefreshToken: result.RefreshToken,
-			TokenType:    "Bearer",
-			ExpiresIn:    result.ExpiresIn,
+			AccessToken: result.AccessToken,
+			RefreshToken: deliverRefreshToken(
+				w,
+				r,
+				result.RefreshToken,
+			),
+			TokenType: "Bearer",
+			ExpiresIn: result.ExpiresIn,
 			User: dto.UserResponse{
 				ID:          result.User.ID,
 				Username:    result.User.Username,

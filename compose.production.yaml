@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    env_file: .env.production
+    environment:
+      APP_ENV: production
+      APP_PORT: 8080
+      MEDIA_STORAGE_ROOT: /data/attachments
+      MEDIA_CLAMAV_ADDRESS: clamav:3310
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - attachments:/data/attachments
+    restart: unless-stopped
+    depends_on:
+      - clamav
+  clamav:
+    image: clamav/clamav:stable
+    volumes:
+      - signatures:/var/lib/clamav
+      - ./deploy/clamd.conf:/etc/clamav/clamd.conf:ro
+    restart: unless-stopped
+volumes:
+  attachments:
+  signatures:

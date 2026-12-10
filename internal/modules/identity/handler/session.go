@@ -69,6 +69,10 @@ func (h *SessionHandler) Logout(
 		return
 	}
 
+	if usesCookieAuth(r) {
+		clearRefreshCookie(w)
+	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -95,6 +99,10 @@ func (h *SessionHandler) LogoutAll(
 	if err != nil {
 		writeSessionError(w, err)
 		return
+	}
+
+	if usesCookieAuth(r) {
+		clearRefreshCookie(w)
 	}
 
 	w.WriteHeader(http.StatusNoContent)

@@ -69,6 +69,7 @@ func run() error {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
+	router.Use(platformmiddleware.RequestLog)
 	httpSecurity, err := config.LoadHTTPSecurityConfig(cfg.App.Environment)
 	if err != nil {
 		return err
@@ -212,6 +213,16 @@ func run() error {
 
 	if err != nil {
 		return err
+	}
+
+	scannerAddress := os.Getenv("MEDIA_CLAMAV_ADDRESS")
+	if scannerAddress == "" && cfg.App.Environment != "development" {
+		return fmt.Errorf("MEDIA_CLAMAV_ADDRESS is required outside development")
+	}
+	if scannerAddress != "" {
+		mediaStorage.WithScanner(storage.ClamScanner{Address: scannerAddress, Timeout: 3 * time.Minute})
+	} else {
+		slog.Warn("Malware scanning disabled in development")
 	}
 
 	mediaLimits := mediadomain.AttachmentLimits{

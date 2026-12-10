@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+data
+bin
+uploads
+*.zip
+*.log
+*.pem
+*.key
+phase-8.2-source.txt

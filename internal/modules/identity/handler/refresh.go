@@ -64,7 +64,28 @@ func (h *RefreshHandler) Refresh(
 		return
 	}
 
+	cookieMode := usesCookieAuth(r)
+
+	if cookieMode {
+		if req.RefreshToken != "" {
+			response.Error(
+				w,
+				http.StatusBadRequest,
+				"INVALID_AUTH_MODE",
+				"Do not supply a refresh token in cookie mode",
+				nil,
+			)
+			return
+		}
+
+		req.RefreshToken = readRefreshCookie(r)
+	}
+
 	if len(req.RefreshToken) != 43 {
+		if cookieMode {
+			clearRefreshCookie(w)
+		}
+
 		writeRefreshUnauthorized(w)
 		return
 	}
@@ -78,9 +99,18 @@ func (h *RefreshHandler) Refresh(
 		switch {
 		case errors.Is(err, domain.ErrRefreshTokenReplay):
 			slog.Warn("refresh token replay detected")
+
+			if cookieMode {
+				clearRefreshCookie(w)
+			}
+
 			writeRefreshUnauthorized(w)
 
 		case errors.Is(err, domain.ErrInvalidRefreshToken):
+			if cookieMode {
+				clearRefreshCookie(w)
+			}
+
 			writeRefreshUnauthorized(w)
 
 		default:
@@ -105,10 +135,16 @@ func (h *RefreshHandler) Refresh(
 		w,
 		http.StatusOK,
 		dto.RefreshResponse{
-			AccessToken:  result.AccessToken,
-			RefreshToken: result.RefreshToken,
-			TokenType:    "Bearer",
-			ExpiresIn:    result.ExpiresIn,
+			AccessToken: result.AccessToken,
+
+			RefreshToken: deliverRefreshToken(
+				w,
+				r,
+				result.RefreshToken,
+			),
+
+			TokenType: "Bearer",
+			ExpiresIn: result.ExpiresIn,
 		},
 	)
 }

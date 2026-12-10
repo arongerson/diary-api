@@ -15,6 +15,7 @@ import (
 	"diary-api/internal/modules/media/service"
 	"diary-api/internal/platform/response"
 	"diary-api/internal/platform/security"
+	"diary-api/internal/platform/storage"
 )
 
 type UploadHandler struct {
@@ -271,6 +272,14 @@ func writeUploadError(
 
 	switch {
 
+	case errors.Is(err, storage.ErrMalwareDetected):
+		status = http.StatusUnprocessableEntity
+		code = "MALWARE_DETECTED"
+		message = "Attachment rejected by security scan"
+	case errors.Is(err, storage.ErrScannerUnavailable):
+		status = http.StatusServiceUnavailable
+		code = "SCANNER_UNAVAILABLE"
+		message = "Attachment scanning temporarily unavailable"
 	case errors.Is(err, domain.ErrInvalidActor):
 		status = http.StatusUnauthorized
 		code = "UNAUTHORIZED"

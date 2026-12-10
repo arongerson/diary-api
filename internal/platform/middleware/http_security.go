@@ -37,6 +37,18 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 				response.Error(w, 403, "ORIGIN_NOT_ALLOWED", "Origin not allowed", nil)
 				return
 			}
+			if r.Header.Get("X-Auth-Mode") == "cookie" {
+				if o == "" || !allowed[o] {
+					response.Error(
+						w,
+						http.StatusForbidden,
+						"ORIGIN_NOT_ALLOWED",
+						"Browser authentication requires an allowed origin",
+						nil,
+					)
+					return
+				}
+			}
 			if allowed[o] {
 				h.Set("Access-Control-Allow-Origin", o)
 				h.Set("Access-Control-Expose-Headers", "Retry-After, Content-Disposition, Content-Range, Accept-Ranges")
@@ -45,7 +57,7 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 				h.Add("Vary", "Access-Control-Request-Method")
 				h.Add("Vary", "Access-Control-Request-Headers")
 				h.Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
-				h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Range")
+				h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Range, X-Auth-Mode")
 				h.Set("Access-Control-Max-Age", "600")
 				w.WriteHeader(204)
 				return

@@ -12,7 +12,8 @@ import (
 )
 
 type LocalStorage struct {
-	root string
+	root    string
+	scanner Scanner
 }
 
 var _ Storage = (*LocalStorage)(nil)
@@ -145,6 +146,15 @@ func (s *LocalStorage) Save(
 			"close storage object: %w",
 			err,
 		)
+	}
+
+	if s.scanner != nil {
+		if err := s.scanner.Scan(ctx, tempPath); err != nil {
+			return ObjectInfo{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return ObjectInfo{}, err
 	}
 
 	// Publish the completed file without overwriting
